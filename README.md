@@ -1,8 +1,8 @@
 # Interactive Tabular Matrix Problems via Pseudoinverse Estimation
 
-**Interactive Tabular Matrix Problems via Pseudoinverse Estimation (TMPinvi)** provides an interactive wrapper for the `tmpinv()` function from the [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") package, with options extending its functionality to pre- and post-estimation processing and streamlined incorporation of prior cell information. The Tabular Matrix Problems via Pseudoinverse Estimation (TMPinv) is a two-stage estimation method that reformulates structured table-based systems — such as allocation problems, transaction matrices, and input–output tables — as structured least-squares problems. Based on the [Convex Least Squares Programming (CLSP)](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") framework, TMPinv solves systems with row and column constraints, block structure, and optionally reduced dimensionality by (1) constructing a canonical constraint form and applying a pseudoinverse-based projection, followed by (2) a convex-programming refinement stage to improve fit, coherence, and regularization (e.g., via Lasso, Ridge, or Elastic Net). Bounds on the cells (e.g., non-negativity, upper limits or fixed cells) are enforced exactly by CLSP; the totals and the known cell values are fitted in least squares (see [How TMPinvi Works](#how-tmpinvi-works) and [Limitations](#limitations)). All calculations are performed in numpy.float64 precision.
+**Interactive Tabular Matrix Problems via Pseudoinverse Estimation (TMPinvi)** provides an interactive wrapper for the `tmpinv()` function from the [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") package, with options extending its functionality to pre- and post-estimation processing and streamlined incorporation of prior cell information. Tabular Matrix Problems via Pseudoinverse Estimation (TMPinv) is a two-step estimation method that reformulates structured table-based systems — such as allocation problems, transaction matrices and input–output tables — as structured least-squares problems. Based on the [Convex Least Squares Programming (CLSP)](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") framework, TMPinv solves systems with row and column constraints, block structure and optionally reduced dimensionality by (1) constructing a canonical constraint form and applying a pseudoinverse-based projection, followed by (2) a convex-programming correction stage that selects, among the equally well-fitting solutions, the one closest to the pseudoinverse estimate in a Lasso, Ridge or Elastic Net sense. Bounds on the cells (e.g. non-negativity, upper limits or fixed cells) are enforced exactly by CLSP; the totals and the known cell values are fitted in least squares (see [How TMPinvi Works](#how-tmpinvi-works) and [Limitations](#limitations)). All calculations are performed in numpy.float64 precision.
 
-The method is described in Bolotov (2025), see [Bibliography](#bibliography). Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+The method is described in Bolotov (2025), see [Bibliography](#bibliography). Changes between versions are listed in [CHANGELOG.md](https://github.com/econcz/pytmpinvi/blob/main/CHANGELOG.md).
 
 ## Contents
 
@@ -28,7 +28,7 @@ The method is described in Bolotov (2025), see [Bibliography](#bibliography). Ch
 pip install pytmpinvi
 ```
 
-The package requires Python ≥ 3.11 (tested on Python 3.11, 3.12 and 3.13) and depends on numpy and [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") ≥ 5.0.0, which installs [pyclsp](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") ≥ 5.0.0 together with scipy, cvxpy and the solvers ECOS, OSQP, SCS and CLARABEL. The [Quick Example](#1-quick-example-completing-a-panel-of-trade-matrices) additionally uses pandas and statsmodels, which are not dependencies of the package (`pip install pandas statsmodels`); the other examples use numpy only.
+The package requires Python ≥ 3.11 (tested on Python 3.11, 3.12 and 3.13) and depends on numpy and [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") ≥ 5.0.0, which installs [pyclsp](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") ≥ 5.0.0 together with scipy, cvxpy and the solvers ECOS, OSQP, SCS and CLARABEL; numpy ≥ 2.0 is the minimum of cvxpy 1.8.1. On macOS, the NumPy 2.0 and 2.1 wheels issue spurious *RuntimeWarning*s in ordinary matrix products (see the [pyclsp README](https://pypi.org/project/pyclsp/)); upgrade NumPy (2.4.6 and 2.5.5 do not issue them) if they appear. The [Quick Example](#1-quick-example-completing-a-panel-of-trade-matrices) additionally uses pandas and statsmodels, which are not dependencies of the package (`pip install pandas statsmodels`); the other examples use numpy only.
 
 ## How TMPinvi Works
 
@@ -590,7 +590,7 @@ All arguments are best passed by keyword; positional arguments after `update` ar
 ### TMPinvi Parameters
 
 `ival` : *array_like* or *None*, default = *None*<br>
-Prior information on known cell values, an m × p matrix with *np.nan* for the missing cells. If supplied and not entirely missing, `ival` is flattened (row-major) and used to construct `b_val` and the corresponding identity-subset model matrix `M` internally. Missing entries (*np.nan*) are ignored. If all entries of `ival` are *np.nan*, no prior information is used and `b_val` and `M` are not passed to `tmpinv()`. When `ival` is provided, it overrides any `b_val` or `M` arguments supplied through keyword arguments. The known values are least-squares rows, like the totals (see [Prior Cell Information](#prior-cell-information-ival)). `ival` must be 2-D, must not contain inf and, if `b_row` and `b_col` are given, must have the shape (`len(b_row)`·`i`, `len(b_col)`·`j`).
+Prior information on known cell values, an m × p matrix with *np.nan* for the missing cells. If supplied and not entirely missing, `ival` is flattened (row-major) and used to construct `b_val` and the corresponding identity-subset model matrix `M` internally. Missing entries (*np.nan*, also the masked entries of an *np.ma* array, whose hidden values are not used) are ignored. If all entries of `ival` are *np.nan*, no prior information is used and `b_val` and `M` are not passed to `tmpinv()`. When `ival` is provided, it overrides any `b_val` or `M` arguments supplied through keyword arguments. The known values are least-squares rows, like the totals (see [Prior Cell Information](#prior-cell-information-ival)). `ival` must be 2-D, must not contain inf and, if `b_row` and `b_col` are given, must have the shape (`len(b_row)`·`i`, `len(b_col)`·`j`).
 
 `ibounds` : *tuple*, *list*, *np.ndarray*, *callable*, or *None*, default = *None*<br>
 Dynamic cell-value bounds passed to `tmpinv(bounds=...)`. The object supplied to `ibounds` may be created or modified programmatically (for example within `preestimation()`). If a single pair such as *(low, high)* is provided, it is applied uniformly to all cells. Alternatively, a list or tuple of `m` * `p` pairs (row-major) or an array of shape (`m` * `p`, 2) may be supplied to specify cell-specific bounds; *None*, *np.nan* and ±*np.inf* denote an unbounded side, and low = high fixes a cell. If callable, it is called as `ibounds(ival)` after `preestimation()`, and its return value is used as the bounds. The bounds are enforced exactly by CLSP. When `ibounds` is not *None*, it overrides any `bounds` argument supplied through keyword arguments. See [Dynamic Bounds](#dynamic-bounds-ibounds).
@@ -644,7 +644,7 @@ Dimensions of the reduced problem. If specified, the problem is estimated by blo
 Maximum number of block sweeps in the reduced model (ignored in the full model). The sweeps stop when the largest change of a cell between two sweeps is below `tolerance` · max(1, max |x|); if this is not reached within `sweep_limit` sweeps, a *RuntimeWarning* is issued and the last table is returned. The number of sweeps performed is `TMPinviResult.sweeps`.
 
 `symmetric` : *bool*, default = *False*<br>
-If True, enforces symmetry of the estimated solution matrix as: x = 0.5 * (x + x.T), which requires m = p.
+If *True*, enforces symmetry of the estimated solution matrix as: x = 0.5 * (x + x.T), which requires m = p.
 Applies to TMPinviResult.x only (after the sweeps in the reduced model). For TMPinviResult.model symmetry, add explicit symmetry constraints to M in a full-model solve instead of using this flag.
 
 `bounds` : *sequence* of *(low, high)*, optional<br>
@@ -683,16 +683,16 @@ If *True*, Step 2 (the convex correction) is solved; if *False*, `x` is the Step
 
 `alpha` : *float* or *None*, default = *None*<br>
 Regularization parameter (weight) of Step 2, a single value in [0, 1]:<br>
-- `α = 0`: Lasso (L1 norm), solved with ECOS<br>
+- `α = 0`: Lasso (L1 norm), solved with CLARABEL<br>
 - `α = 1`: Tikhonov Regularization/Ridge (L2 norm), solved with OSQP (retried with CLARABEL if needed)<br>
-- `0 < α < 1`: Elastic Net, solved with CLARABEL<br>
+- `0 < α < 1`: Elastic Net, solved with CLARABEL; its effect depends on the units of the table (e.g. thousands instead of units; see the limitations of pyclsp)<br>
 If *None*, α = 1. A *list*, *tuple* or *np.ndarray* of candidates, NaN, inf and values outside [0, 1] raise a *CLSPError* (the selection of α by NRMSE was removed in pyclsp 5.0.0; α can be chosen by cross-validation over the model rows with `result.model.cv_alpha()`). All values of α attain the same residual ρ; α only selects among the equally well-fitting tables, and without active bounds (or signed slacks), Step 2 returns the Step 1 estimate for every α.
 
 `scale` : *bool* or *None*, default = *None* (*False*)<br>
 If *True*, the columns of `A` are equilibrated in both steps (useful for totals of very different magnitudes); the minimum-norm selection is then made in the scaled variables.
 
 `*args`, `**kwargs` : optional<br>
-CVXPY arguments passed to the CVXPY solver of Step 2 (e.g., `solver="CLARABEL"` or solver tolerances).
+CVXPY arguments passed to the CVXPY solver of Step 2 (e.g. `solver="CLARABEL"` or solver tolerances).
 
 ### Returns
 
@@ -720,7 +720,7 @@ Number of block sweeps in the reduced model (*None* in the full model), copied f
 An alias of TMPinviResult.summary().
 
 `TMPinviResult.summary(i, display)`<br>
-Return or print a summary of the underlying CLSP result, where `i` : int, default = *None* is the index of a reduced-block model in TMPinviResult.model.
+Return or print a summary of the underlying CLSP result, where `i` : int, default = *None* is the index of a reduced-block model in TMPinviResult.model, a whole number in 0..len(model)−1 (*True*, strings, lists, *np.nan* and functions raise a *TMPinviInputError*), and `display` : bool, default = *False* prints the summary if *True* (*True*, *False*, 0 or 1, else a *TMPinviInputError*, as in pyclsp).
 
 A fit is usable as intended if `model.status["step1"]` is *'converged'* or *'bvls fallback'* and `model.status["final"]` does not start with *'fallback'*.
 
@@ -730,16 +730,21 @@ Invalid inputs of `tmpinvi()` raise a *TMPinviInputError* (`tmpinvi.tmpinvi.TMPi
 
 | Message | Cause and remedy |
 |---|---|
-| *TMPinviInputError*: ival must be a 2D array. / ival must not contain inf. | `ival` must be an m × p matrix with *np.nan* for the missing cells. |
+| *TMPinviInputError*: ival must be a 2D numeric array. / ival must be a 2D array. / ival must not contain inf. / ival must be numeric, not a date or time (convert it to numbers explicitly). / ival must not contain itself (a cyclic list or array). / i must be a positive whole number. / j must be a positive whole number. | `ival` must be a numeric m × p matrix with *np.nan* for the missing cells (the masked entries of an *np.ma* array are missing cells as well, not their hidden values, also inside a list, a tuple or an object array: `[np.ma.array([99, 1], mask=[1, 0]), …]` used 99 as a known cell); a *datetime64* or *timedelta64* array, or a date or time at any depth, would become its days or seconds since 1970, also as an unmasked entry of a masked object array (`datetime64("1970-01-02")` was the known value 1); a masked complex array is not numeric (its imaginary part was dropped with a *ComplexWarning*); a list or object array that contains itself hit the recursion limit. With `ival`, `b_row` and `b_col`, `i` and `j` must be positive whole numbers (otherwise pytmpinv raises the same error as a *TMPinvInputError*). |
 | *TMPinviInputError*: Dimensions of ival and the table (b_row, b_col, i, j) do not match. / Dimensions of ival and result.x do not match. | `ival` must have the shape (`len(b_row)`·`i`, `len(b_col)`·`j`). |
 | *TMPinviInputError*: preestimation must be callable. / postestimation must be callable. | A hook that is not a function. |
-| *TMPinviInputError*: Reduced model: please supply the block index using i=#. / i must be in … | `summary()` of a reduced model without or with an invalid block index. |
-| *TMPinvInputError*: Bounds length … does not match number of variables … / bounds must be None, a (low, high) pair, or a sequence of (low, high) pairs. / bounds must satisfy low ≤ high. | Malformed `ibounds` (or return value of a callable `ibounds`): the number of pairs must be 1 or `m`·`p`. |
+| *TMPinviInputError*: preestimation must accept one argument (ival). / ibounds must accept one argument (ival). / postestimation must accept one argument (model). / postestimation must accept two arguments (model, i) in the reduced model. | A hook (or a callable `ibounds`) that cannot be called with its arguments, e.g. `preestimation=lambda: None`; it is checked with `inspect.signature()` before the estimation (a *TypeError* was raised inside `tmpinvi()`, for `postestimation` after the estimation). A hook whose signature cannot be read is not checked, and an error raised inside a hook is passed on unchanged. |
+| *TMPinviInputError*: Reduced model: please supply the block index using i=#. / i must be in 0..*n*−1 for reduced model. / display must be True or False. | `summary()` of a reduced model without or with an invalid block index (not a whole number in range, e.g. *True*, *"0"*, *np.nan* or a function), or a `display` that is not *True*, *False*, 0 or 1. |
+| *TMPinvInputError*: Bounds length … does not match number of variables …. / bounds must be None, a (low, high) pair, or a sequence of (low, high) pairs. / bounds must satisfy low ≤ high. | Malformed `ibounds` (or return value of a callable `ibounds`): the number of pairs must be 1 or `m`·`p`. |
 | *TMPinvInputError*: zero_diagonal must be True, False or 'exact'. / zero_diagonal='exact' requires bounds that admit 0 on the diagonal. | Invalid `zero_diagonal`, or bounds of a diagonal cell that exclude 0. |
 | *TMPinvInputError*: Both b_row and b_col must be provided. / Minimum length for b_row and b_col is 2. / b_row and b_col must not contain inf or NaN. | Missing, too short or non-finite totals. |
-| *TMPinvInputError*: Each reduced block must be at least (3, 3) … / Grouped totals (i, j > 1) are not supported in the reduced model. / M must consist of rows of the identity matrix in the reduced model. / sweep_limit must be at least 1. | Unsupported reduced-model inputs. |
-| *TMPinvInputError*: S must have … rows. / S must be a zero-padded subset of ±I. / symmetric=True requires a square matrix (m == p). | Invalid `S` or `symmetric=True` for a non-square table. |
-| *CLSPError*: alpha must be a single value in [0, 1] … | A list, tuple or array of α, or an invalid α. |
+| *TMPinvInputError*: b_row must be a vector (or a matrix of one row or column), got shape …. / i and j are too large: the table would have more than … cells. | Totals of more than one dimension (a 2 × 2 × 2 array was flattened into 8 row totals), or `i`, `j` for which the cells of the table cannot be indexed (e.g. `i=1e300`, an *OverflowError* before); with `ival`, the dimension check of `ival` comes first. |
+| *TMPinvInputError*: reduced must be a pair of whole numbers (rows, columns), each ≥ 3. / Each reduced block must be at least (3, 3) …. / Grouped totals (i, j > 1) are not supported in the reduced model. / M must consist of rows of the identity matrix in the reduced model. / sweep_limit must be a positive whole number. | Unsupported reduced-model inputs; `sweep_limit` is checked in the reduced model only (a function, *nan* or *inf* raised a *TypeError*, *ValueError* or *OverflowError* there, and 1.9 gave 1). |
+| *TMPinvInputError*: S must have … rows. / S must be a zero-padded subset of ±I. / symmetric=True requires a square matrix (m == p). | Invalid `S` or `symmetric=True` for a non-square table; an `S` without columns (e.g. `np.empty((4, 0))`, which raised NumPy's *ValueError*) is `S=None`. |
+| *TMPinvInputError*: b_row must not contain masked (missing) values. / b_row must be numeric, not a date or time (convert it to numbers explicitly). (likewise `b_col`) | An *np.ma* array with masked entries, whose hidden values would be used as totals, or a *datetime64* / *timedelta64* array (days or seconds since 1970), also inside a list, a tuple or an object array. A total that contains itself (a cyclic list or object array, walked forever before) signals "b_row must not contain itself (a cyclic list or array)." |
+| *TMPinviInputError*: ival could not be converted to a numeric array (…). / *TMPinvInputError*: b_row could not be converted to a numeric array (…). | A conversion method of `ival` or of a total (e.g. `__array__`) raised an exception, which is the cause (`__cause__`) of the error (its *RuntimeError* was raised before; with `ival`, a scalar or such a total raised a *TypeError* in `len()`). |
+| *CLSPError*: solver must be None or the name of a CVXPY solver (a string). / tolerance must be a finite positive number. | A `solver` that is not one string (a list or an array of names raised NumPy's *ValueError*), or an invalid `tolerance`; `tolerance=None` is the default (it raised a *TypeError* in pytmpinv). |
+| *CLSPError*: alpha must be a single value in [0, 1] …. | A list, tuple or array of α, or an invalid α. |
 | *UserWarning*: User-provided S is ignored in the reduced model. | `S` together with `reduced`. |
 | *RuntimeWarning*: Reduced model: the block sweeps did not converge in … sweeps (…); increase sweep_limit. | The last table is returned; it may not reproduce the totals. Increase `sweep_limit` or use larger blocks. |
 | *RuntimeWarning*: Bounded least-squares active set did not converge (…); using scipy BVLS | The result is a verified bounded least-squares solution (`status["step1"]` = *'bvls fallback'*); usually nothing to do. |
@@ -756,21 +761,21 @@ TMPinvi inherits the limitations of pytmpinv and pyclsp:
 - **Step 2 needs active bounds.** Without bounds (and signed slacks), Step 2 returns the Step 1 estimate for every α.
 - **Heuristic diagnostics.** The t-tests, the sensitivity bands and the correlogram of pyclsp (`model.ttest()`, `model.corr()`, the bands in `summary()`) are heuristic diagnostics without statistical coverage (see the pyclsp documentation).
 - **Hooks are not sandboxed.** `preestimation()`, a callable `ibounds` and `postestimation()` run arbitrary user code; changes made by `preestimation()` to `ival` in place also change the caller's array if it is a float64 array.
-- **Dense matrices.** All matrices are dense NumPy arrays, and the number of unknowns is m·p: the canonical matrix of a full model has (m + p + k) × m·p entries, and pyclsp computes its SVD and stores a (m·p) × (m·p) projector `Z`. The pyclsp documentation reports about 0.3 s and 20 MB for a 40 × 40 table and 4 s and 328 MB for an 80 × 80 table (`bounds=(0, None)`); larger tables require the reduced model or another method.
+- **Dense matrices.** All matrices are dense NumPy arrays, and the number of unknowns is m·p: the canonical matrix of a full model has (m + p + k) × m·p entries, and pyclsp computes its SVD and stores a (m·p) × (m·p) projector `Z`. The pyclsp documentation reports about 0.3 s and 20 MB for a 40 × 40 table and 4 s and 328 MB for an 80 × 80 table (`bounds=(0, None)`); larger tables require the reduced model or another method. In an external stress test (peak process memory, one run each), the full model used about 0.9 GB for a 64 × 64 table and exceeded 1 GB at 128 × 128, while the reduced model completed 128 × 128 in about 140 MB.
 
 ## What's New in 5.0.0
 
-Version 5.0.0 adapts TMPinvi to pytmpinv 5.0.0 and pyclsp 5.0.0; the full list of changes is in [CHANGELOG.md](CHANGELOG.md).
+Version 5.0.0 adapts TMPinvi to pytmpinv 5.0.0 and pyclsp 5.0.0; the full list of changes is in [CHANGELOG.md](https://github.com/econcz/pytmpinvi/blob/main/CHANGELOG.md).
 
 - The bounds in `ibounds` are enforced exactly by CLSP (bounded-variable least squares in Step 1, constraints in Step 2) instead of the iterative heuristic of pytmpinv 4.0.0; *np.nan* and ±*np.inf* denote unbounded sides, arrays of shape (m·p, 2) and tuples of pairs are accepted, and malformed bounds raise a *TMPinvInputError*.
 - `ibounds` can be a function `ibounds(ival)`, called after `preestimation()`.
 - New attribute `TMPinviResult.replaced` (the cells set to `replace_value`); `replace_value` applies only to non-converged fits and to bound violations after the symmetrization, and *None* keeps the estimate.
 - `ival` is checked for inf and for the shape of the table before the estimation.
-- The reduced model of pytmpinv 5.0.0 solves the full problem by block-coordinate sweeps, so that the totals are reproduced; `sweep_limit` is passed through, and the number of sweeps is the new attribute `TMPinviResult.sweeps`.
+- The reduced model of pytmpinv 5.0.0 solves the full problem by block-coordinate sweeps, so that it returns the least-squares fit of the full model: the totals and the known cells are reproduced if they are consistent with each other and with the bounds (otherwise, e.g. margins 1 with a known x₁₁ = 10 and x ≥ 0, the fit is a compromise, here diag(4, 1)); `sweep_limit` is passed through, and the number of sweeps is the new attribute `TMPinviResult.sweeps`.
 - All options of pytmpinv 5.0.0 and pyclsp 5.0.0 are passed through, e.g. `zero_diagonal="exact"`, `slack_sign`, `r`, `Z`, `rcond`, `final`, `scale` and solver arguments; α is a single value in [0, 1] (α = 1 by default).
 - A test suite, CI workflows, a CHANGELOG and an extended README; Python ≥ 3.11.
 
-**Breaking changes:** pytmpinv ≥ 5.0.0 (and hence pyclsp ≥ 5.0.0) and Python ≥ 3.11 are required; the estimates with `ibounds` differ from 4.0.0 (exact bounded least squares instead of the heuristic), and out-of-bound cells are no longer set to *np.nan* in `x` and `data`; `replace_value` has a new meaning, and *None* now keeps the estimate; `alpha` lists and the NRMSE rule for `alpha=None` are removed (pyclsp); `ival` with inf or with a shape different from the table now raises a *TMPinviInputError* before the estimation; the reduced model is estimated by block sweeps (different estimates, `result.model` from the last sweep). See [CHANGELOG.md](CHANGELOG.md).
+**Breaking changes:** pytmpinv ≥ 5.0.0 (and hence pyclsp ≥ 5.0.0), Python ≥ 3.11 and numpy ≥ 2.0 are required; the estimates with `ibounds` differ from 4.0.0 (exact bounded least squares instead of the heuristic), and out-of-bound cells are no longer set to *np.nan* in `x` and `data`; `replace_value` has a new meaning, and *None* now keeps the estimate; `alpha` lists and the NRMSE rule for `alpha=None` are removed (pyclsp); `ival` with inf or with a shape different from the table now raises a *TMPinviInputError* before the estimation; the reduced model is estimated by block sweeps (different estimates, `result.model` from the last sweep). See [CHANGELOG.md](https://github.com/econcz/pytmpinvi/blob/main/CHANGELOG.md).
 
 ## Citing
 
@@ -812,4 +817,4 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 ## License
 
-MIT License — see the [LICENSE](LICENSE) file.
+MIT License — see the [LICENSE](https://github.com/econcz/pytmpinvi/blob/main/LICENSE) file.
