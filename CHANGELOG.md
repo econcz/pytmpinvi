@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 
+## [Unreleased]
+
+### Fixed
+
+- Documentation: the sweeps of the reduced model converge toward a least-squares fit of the full problem if every block keeps the nonzero singular directions needed for its least-squares update (as with the default cutoff); with a cutoff `rcond`, applied to each block, the fit depends on the partition `reduced`. Found in a second external review.
+
 ## [5.0.1] – 2026-12-02
 
 Version 5.0.1 fixes the defects found in an external review of version 5.0.0.
