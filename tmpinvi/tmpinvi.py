@@ -3,7 +3,6 @@ import inspect
 import numbers
 import numpy                       as np
 from   typing          import Any, Callable
-from   collections.abc import Sequence as sq
 
 from   tmpinv import tmpinv
 
@@ -248,12 +247,10 @@ def tmpinvi(
             raise TMPinviInputError("ival must be a 2D array.")
         if  np.isinf(ival).any():
             raise TMPinviInputError("ival must not contain inf.")
-        # other totals (a scalar, an object with no len()) are checked by
-        # tmpinv()
-        n_row, n_col = (len(v) if isinstance(v, sq) or
-                        (isinstance(v, np.ndarray) and v.ndim) else
-                        None for v in (kwargs.get("b_row"),
-                                       kwargs.get("b_col")))
+        # the totals as tmpinv() reads them (a vector or a matrix of one
+        # row or column, e.g. a pandas Series); others are checked there
+        n_row, n_col = (_n_totals(v) for v in (kwargs.get("b_row"),
+                                               kwargs.get("b_col")))
         if  (n_row is not None and n_col is not None and
              ival.shape != (n_row * _whole(kwargs.get("i", 1), "i"),
                             n_col * _whole(kwargs.get("j", 1), "j"))):
@@ -404,6 +401,22 @@ def _missing(x, path=frozenset()):
         # (a datetime64 gave 1 via astype)
         out[k] = np.nan if mask[k] else _missing(v, path)
     return out
+
+def _n_totals(v):
+    """
+    Return the number of totals in `v` as tmpinv() counts them (a vector or
+    a matrix of one row or column), or None if tmpinv() rejects `v` itself
+    (None, a scalar, a 2 × 2 matrix or a non-numeric object).
+    """
+    if  v is None:
+        return None
+    try:
+        a = np.asarray(v, dtype=np.float64)
+    except Exception:
+        return None
+    if  a.ndim == 0 or a.ndim > 2 or (a.ndim == 2 and min(a.shape) > 1):
+        return None
+    return a.size
 
 def _whole(x, name):
     """

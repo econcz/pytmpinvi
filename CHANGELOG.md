@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+
+## [5.0.1] – 2026-12-02
+
+Version 5.0.1 fixes the defects found in an external review of version 5.0.0.
+
+### Fixed
+
+- The dimensions of `ival` are checked against the number of totals for every vector-like `b_row` and `b_col` (a vector, or a matrix of one row or column, e.g. a pandas Series or a 1 × m array): 1 × m totals with a conforming `ival` were rejected, and Series totals let a wrongly shaped `ival` through. Found in an external review.
+- Requires pytmpinv ≥ 5.0.1.
+- Documentation of the trade panel (Example 1): the upper bounds are normal-approximation confidence limits of a mean (illustrative caps); the fitted tables of the two passes are compared cell by cell; the returned `data` keeps the observed values, nine of which lie above their caps; the totals and the bounds alone conflict in 2021 only; R² over the originally missing cells; the reduced model with `r` = 1 only (more than one block).
+
 ## [5.0.0] – 2026-11-23
 
 Version 5.0.0 adapts TMPinvi to pytmpinv 5.0.0 and pyclsp 5.0.0, which enforce bounds on the cells exactly. The preparation of version 5.0.0 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.

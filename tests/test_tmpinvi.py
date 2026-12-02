@@ -110,7 +110,7 @@ def test_imports_package_under_test():
     path = Path(tmpinvi.__file__).resolve().parent
     assert (path != ROOT / "tmpinvi") if INSTALLED else (path == ROOT /
                                                          "tmpinvi")
-    assert tmpinvi.__version__ == "5.0.0"
+    assert tmpinvi.__version__ == "5.0.1"
     assert tmpinv.__version__.split(".")[0] == "5"
     assert clsp.__version__.split(".")[0]   == "5"
 
@@ -679,6 +679,26 @@ def test_ival_selection_rows():
                 b_val=ival.ravel()[idx])
     res   = tmpi(ival=ival, b_row=B_ROW, b_col=B_COL)
     assert np.array_equal(res.x, ref.x)
+
+# 5.0.1: the shape of ival is checked against totals of any array type
+def test_ival_shape_any_totals():
+    ival = np.array([[np.nan, 0.5, np.nan, np.nan]])
+    for br, bc in ((np.array([1., 2.]), np.array([1.5, 1.5])),
+                   (np.array([[1., 2.]]), np.array([[1.5, 1.5]])),
+                   (np.array([[1.], [2.]]), np.array([[1.5], [1.5]]))):
+        _raises(lambda: tmpi(ival=ival, b_row=br, b_col=bc,
+                             bounds=(0, None)), TMPinviInputError,
+                "Dimensions of ival")
+        ok = tmpi(ival=ival.reshape(2, 2), b_row=br, b_col=bc,
+                  bounds=(0, None))
+        assert np.allclose(ok.x, [[0.5, 0.5], [1.0, 1.0]])
+    try:
+        import pandas as pd
+    except ImportError:
+        return
+    _raises(lambda: tmpi(ival=ival, b_row=pd.Series([1., 2.]),
+                         b_col=pd.Series([1.5, 1.5]), bounds=(0, None)),
+            TMPinviInputError, "Dimensions of ival")
 
 # Plain-script runner
 if __name__ == "__main__":
