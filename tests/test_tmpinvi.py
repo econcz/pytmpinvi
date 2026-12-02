@@ -1,5 +1,5 @@
 """
-Regression and acceptance tests for pytmpinvi 5.0.0.
+Regression and acceptance tests for pytmpinvi 5.0.1.
 
 The references are computed with numpy, pytmpinv's tmpinv and pyclsp's CLSP
 only. Runs under pytest or as a plain script: `python tests/test_tmpinvi.py`.
@@ -12,10 +12,10 @@ import os
 import sys
 import traceback
 import warnings
-from   fractions      import Fraction
-from   contextlib     import redirect_stdout
-from   pathlib        import Path
-import numpy          as np
+from fractions import Fraction
+from contextlib import redirect_stdout
+from pathlib import Path
+import numpy as np
 
 ROOT      = Path(__file__).resolve().parents[1]
 INSTALLED = os.environ.get("TMPINVI_TEST_INSTALLED") == "1"
@@ -24,40 +24,40 @@ for name in ("CLSP_SRC", "TMPINV_SRC"):                # source trees
         sys.path.insert(0, os.environ[name])
 if not INSTALLED:                                      # test the repo copy
     sys.path.insert(0, str(ROOT))
-import clsp                                          # noqa: E402
-import clsp.solver                                   # noqa: E402
-import tmpinv                                        # noqa: E402
-import tmpinvi                                       # noqa: E402
-from   clsp            import CLSP                   # noqa: E402
-from   clsp.errors     import CLSPError              # noqa: E402
-from   tmpinv          import tmpinv as tmp          # noqa: E402
-from   tmpinv.tmpinv   import TMPinvInputError       # noqa: E402
-from   tmpinvi         import tmpinvi as tmpi        # noqa: E402
-from   tmpinvi.tmpinvi import TMPinviInputError      # noqa: E402
-from   tmpinvi.tmpinvi import TMPinviResult          # noqa: E402
+import clsp                                            # noqa: E402
+import clsp.solver                                     # noqa: E402
+import tmpinv                                          # noqa: E402
+import tmpinvi                                         # noqa: E402
+from clsp import CLSP                                  # noqa: E402
+from clsp.errors import CLSPError                      # noqa: E402
+from tmpinv import tmpinv as tmp                       # noqa: E402
+from tmpinv.tmpinv import TMPinvInputError             # noqa: E402
+from tmpinvi import tmpinvi as tmpi                    # noqa: E402
+from tmpinvi.tmpinvi import TMPinviInputError          # noqa: E402
+from tmpinvi.tmpinvi import TMPinviResult              # noqa: E402
 
-TOL      = 1e-8                                        # numerical tolerance
-X_AP     = np.array([[.50, .25, .25],                  # known AP case
-                     [.25, 4.75, 5.0],
-                     [.25, 5.0, 4.75]])
-B_ROW    = X_AP.sum(1)                                 # [1, 10, 10]
-B_COL    = X_AP.sum(0)                                 # [1, 10, 10]
-X_AP_NN  = np.array([[0.0, .50, .50],                  # min-norm, x ≥ 0
-                     [.50, 4.75, 4.75],
-                     [.50, 4.75, 4.75]])
+TOL     = 1e-8                                         # numerical tolerance
+X_AP    = np.array([[.50, .25, .25],                   # known AP case
+                    [.25, 4.75, 5.0],
+                    [.25, 5.0, 4.75]])
+B_ROW   = X_AP.sum(1)                                  # [1, 10, 10]
+B_COL   = X_AP.sum(0)                                  # [1, 10, 10]
+X_AP_NN = np.array([[0.0, .50, .50],                   # min-norm, x ≥ 0
+                    [.50, 4.75, 4.75],
+                    [.50, 4.75, 4.75]])
 
 # Ancillary functions (independent references)
 def _table(seed, m, p, empty=0.3):
     """Random non-negative m×p table with empty cells."""
-    rng                          = np.random.default_rng(seed)
-    X                            = rng.uniform(0, 3, size=(m, p))
+    rng = np.random.default_rng(seed)
+    X   = rng.uniform(0, 3, size=(m, p))
     X[rng.random((m, p)) < empty] = 0.0
     return X
 
 def _ival(X, share, seed):
     """X with a random share of missing cells (np.nan)."""
-    rng                          = np.random.default_rng(seed)
-    ival                         = X.copy()
+    rng  = np.random.default_rng(seed)
+    ival = X.copy()
     ival[rng.random(X.shape) < share] = np.nan
     return ival
 
@@ -110,9 +110,9 @@ def test_imports_package_under_test():
     path = Path(tmpinvi.__file__).resolve().parent
     assert (path != ROOT / "tmpinvi") if INSTALLED else (path == ROOT /
                                                          "tmpinvi")
-    assert tmpinvi.__version__ == "5.0.0"
+    assert tmpinvi.__version__ == "5.0.1"
     assert tmpinv.__version__.split(".")[0] == "5"
-    assert clsp.__version__.split(".")[0]   == "5"
+    assert clsp.__version__.split(".")[0] == "5"
 
 # 1. Prior cell information (ival)
 def test_no_ival_equals_tmpinv():
@@ -127,46 +127,46 @@ def test_no_ival_equals_tmpinv():
                   X_AP_NN)
 
 def test_ival_missing_entries():
-    X       = _table(1, 5, 6)
-    ival    = _ival(X, 0.5, 2)
-    M, bv   = _known(ival)
-    kw      = dict(b_row=X.sum(1), b_col=X.sum(0), bounds=(0, None))
-    ref     = tmp(M=M, b_val=bv, **kw)
-    res     = tmpi(ival=ival, **kw)
-    known   = ~np.isnan(ival)
+    X     = _table(1, 5, 6)
+    ival  = _ival(X, 0.5, 2)
+    M, bv = _known(ival)
+    kw    = dict(b_row=X.sum(1), b_col=X.sum(0), bounds=(0, None))
+    ref   = tmp(M=M, b_val=bv, **kw)
+    res   = tmpi(ival=ival, **kw)
+    known = ~np.isnan(ival)
     assert _close(res.x, ref.x, 0.0) and _close(res.data, res.x, 0.0)
     assert np.array_equal(_model_rows(res.model), M)   # identity subset
-    assert _close(res.x[known], X[known], 1e-7)        # consistent: exact
+    assert _close(res.x[known], X[known], 1e-7)        # consistent: reproduced
     assert _close(res.x.sum(1), X.sum(1), 1e-7) and _converged(res.model)
-    res     = tmpi(ival=ival, update=True, **kw)
+    res = tmpi(ival=ival, update=True, **kw)
     assert _close(res.data[known], ival[known], 0.0)   # known: unchanged
     assert _close(res.data[~known], res.x[~known], 0.0)
     assert not np.isnan(res.data).any()
     assert np.isnan(ival[~known]).all()                # input not modified
 
 def test_ival_all_missing_and_overrides():
-    X       = _table(3, 4, 4)
-    kw      = dict(b_row=X.sum(1), b_col=X.sum(0), bounds=(0, None))
-    M, bv   = _known(_ival(X, 0.5, 4))
-    ref     = tmp(**kw)
-    res     = tmpi(ival=np.full((4, 4), np.nan), M=M, b_val=bv,
-                   update=True, **kw)
+    X     = _table(3, 4, 4)
+    kw    = dict(b_row=X.sum(1), b_col=X.sum(0), bounds=(0, None))
+    M, bv = _known(_ival(X, 0.5, 4))
+    ref   = tmp(**kw)
+    res   = tmpi(ival=np.full((4, 4), np.nan), M=M, b_val=bv,
+                 update=True, **kw)
     assert _close(res.x, ref.x, 0.0) and _model_rows(res.model).size == 0
     assert _close(res.data, res.x, 0.0)                # all filled
     ival    = _ival(X, 0.6, 5)
     M2, bv2 = _known(ival)
     res     = tmpi(ival=ival, M=M, b_val=bv, **kw)     # ival overrides M
     assert _close(res.x, tmp(M=M2, b_val=bv2, **kw).x, 0.0)
-    res     = tmpi(M=M, b_val=bv, **kw)                # kwargs without ival
+    res = tmpi(M=M, b_val=bv, **kw)                    # kwargs without ival
     assert _close(res.x, tmp(M=M, b_val=bv, **kw).x, 0.0)
 
 def test_ival_inconsistent_known_values():
-    X       = _table(6, 5, 5)
-    ival    = _ival(X, 0.7, 7)
-    known   = ~np.isnan(ival)
+    X     = _table(6, 5, 5)
+    ival  = _ival(X, 0.7, 7)
+    known = ~np.isnan(ival)
     ival[known] += 0.5                                 # noisy known values
-    res     = tmpi(ival=ival, b_row=X.sum(1), b_col=X.sum(0),
-                   ibounds=(0, None), update=True)
+    res = tmpi(ival=ival, b_row=X.sum(1), b_col=X.sum(0),
+               ibounds=(0, None), update=True)
     assert res.model.rho > 0.1                         # soft rows
     assert _converged(res.model)
     assert np.min(res.x) >= 0.0                        # exact bounds
@@ -174,7 +174,7 @@ def test_ival_inconsistent_known_values():
 
 # 2. Dynamic bounds (ibounds)
 def test_ibounds_static_forms():
-    kw      = dict(b_row=B_ROW, b_col=B_COL)
+    kw = dict(b_row=B_ROW, b_col=B_COL)
     for ibounds in ((0, None), (0, np.nan), (0.0, np.inf), [(0, None)],
                     [(0, None)] * 9, tuple([(0, np.nan)] * 9),
                     np.array([[0, np.nan]] * 9), [[0.0, None]] * 9):
@@ -184,23 +184,23 @@ def test_ibounds_static_forms():
                     np.full((9, 2), np.nan)):
         res = tmpi(ibounds=ibounds, **kw)
         assert res.model.bounds is None and res.x[0, 0] < 0
-    res     = tmpi(ibounds=(0, None),                  # overrides
-                   bounds=(None, 1), **kw)
+    res = tmpi(ibounds=(0, None),                      # overrides
+               bounds=(None, 1), **kw)
     assert _close(res.x, X_AP_NN)
-    res     = tmpi(bounds=(0, None), **kw)             # bounds without ibounds
+    res = tmpi(bounds=(0, None), **kw)                 # bounds without ibounds
     assert _close(res.x, X_AP_NN)
 
 def test_ibounds_nan_sides_cell_specific():
-    X       = _table(8, 4, 5)
-    lb      = np.where(X.ravel() > 1.0, 0.5, np.nan)   # NaN: no lower bound
-    ub      = np.where(X.ravel() < 2.0, X.ravel() + 0.1, np.nan)
-    lohi    = np.column_stack([lb, ub])
-    ref     = tmp(b_row=X.sum(1), b_col=X.sum(0),
-                  bounds=[(None if np.isnan(l) else l,
-                           None if np.isnan(h) else h) for l, h in lohi])
-    res     = tmpi(ibounds=lohi, b_row=X.sum(1), b_col=X.sum(0))
+    X    = _table(8, 4, 5)
+    lb   = np.where(X.ravel() > 1.0, 0.5, np.nan)      # NaN: no lower bound
+    ub   = np.where(X.ravel() < 2.0, X.ravel() + 0.1, np.nan)
+    lohi = np.column_stack([lb, ub])
+    ref  = tmp(b_row=X.sum(1), b_col=X.sum(0),
+               bounds=[(None if np.isnan(l) else l,
+                        None if np.isnan(h) else h) for l, h in lohi])
+    res  = tmpi(ibounds=lohi, b_row=X.sum(1), b_col=X.sum(0))
     assert _close(res.x, ref.x, 0.0) and _converged(res.model)
-    x       = res.x.ravel()
+    x = res.x.ravel()
     assert np.all(x[~np.isnan(lb)] >= lb[~np.isnan(lb)])
     assert np.all(x[~np.isnan(ub)] <= ub[~np.isnan(ub)])
 
@@ -223,69 +223,69 @@ def test_ibounds_exact():
     assert abs(res.model.rho - 0.4899) < 1e-4 and _converged(res.model)
 
 def test_ibounds_programmatic():
-    X       = _table(9, 4, 4)
-    ival    = _ival(X, 0.5, 10)
-    kw      = dict(b_row=X.sum(1), b_col=X.sum(0))
-    lohi    = [(None, None)] * 16                      # modified in place
+    X    = _table(9, 4, 4)
+    ival = _ival(X, 0.5, 10)
+    kw   = dict(b_row=X.sum(1), b_col=X.sum(0))
+    lohi = [(None, None)] * 16                         # modified in place
     def pre(v):
         lohi[:] = [(0, None) if np.isnan(c) else (c, c) for c in v.ravel()]
-    res     = tmpi(ival=ival, ibounds=lohi, preestimation=pre, **kw)
-    known   = ~np.isnan(ival)
+    res   = tmpi(ival=ival, ibounds=lohi, preestimation=pre, **kw)
+    known = ~np.isnan(ival)
     assert np.min(res.x) >= 0.0 and _converged(res.model)
     assert np.array_equal(res.x[known], ival[known])   # fixed by bounds
-    calls   = []
+    calls = []
     def dyn(v):
         calls.append(v)
         return [(0, None) if np.isnan(c) else (c, c) for c in v.ravel()]
-    res2    = tmpi(ival=ival, ibounds=dyn, **kw)
+    res2 = tmpi(ival=ival, ibounds=dyn, **kw)
     assert len(calls) == 1 and _close(calls[0], ival, 0.0)
     assert _close(res2.x, res.x, 0.0)
-    order   = []
+    order = []
     tmpi(ival=ival, preestimation=lambda v: order.append("pre"),
          ibounds=lambda v: order.append("ibounds"), **kw)
     assert order == ["pre", "ibounds"]
-    res     = tmpi(ibounds=lambda v: None,             # overrides
-                   bounds=(0, None),
-                   b_row=B_ROW, b_col=B_COL)
+    res = tmpi(ibounds=lambda v: None,                 # overrides
+               bounds=(0, None),
+               b_row=B_ROW, b_col=B_COL)
     assert res.model.bounds is None and res.x[0, 0] < 0
-    res     = tmpi(ibounds=lambda v: (0, None) if v is None else None,
-                   b_row=B_ROW, b_col=B_COL)           # ival=None is passed
+    res = tmpi(ibounds=lambda v: (0, None) if v is None else None,
+               b_row=B_ROW, b_col=B_COL)               # ival=None is passed
     assert _close(res.x, X_AP_NN)
 
 # 3. Pre- and post-estimation hooks
 def test_preestimation_hook():
-    X       = _table(11, 4, 5)
-    ival    = _ival(X, 0.5, 12)
+    X    = _table(11, 4, 5)
+    ival = _ival(X, 0.5, 12)
     ival[0, 0] = np.nan
-    seen    = []
+    seen = []
     def pre(v):
         seen.append(v.copy())
         v[0, 0] = X[0, 0]                              # adds a known cell
-    res     = tmpi(ival=ival.copy(), preestimation=pre, b_row=X.sum(1),
-                   b_col=X.sum(0), bounds=(0, None), update=True)
+    res = tmpi(ival=ival.copy(), preestimation=pre, b_row=X.sum(1),
+               b_col=X.sum(0), bounds=(0, None), update=True)
     assert len(seen) == 1 and _close(seen[0], ival, 0.0)
     assert _model_rows(res.model).shape[0] == int((~np.isnan(ival)).sum()) + 1
     assert res.data[0, 0] == X[0, 0]
-    seen    = []
+    seen = []
     tmpi(preestimation=seen.append, b_row=B_ROW, b_col=B_COL)
     assert seen == [None]
     _raises(lambda: tmpi(preestimation=1, b_row=B_ROW, b_col=B_COL),
             text="preestimation must be callable")
 
 def test_postestimation_hook():
-    seen    = []
+    seen = []
     def post(model, *i):
         seen.append((model, i, model.status["step1"], model.rho,
                      model.residual, model.fixed.copy()))
-    res     = tmpi(b_row=B_ROW, b_col=B_COL, ibounds=(0, None),
-                   postestimation=post)
+    res = tmpi(b_row=B_ROW, b_col=B_COL, ibounds=(0, None),
+               postestimation=post)
     assert len(seen) == 1 and seen[0][0] is res.model and seen[0][1] == ()
     assert seen[0][2] == "converged" and seen[0][3] < TOL
     assert seen[0][4] < TOL and list(np.flatnonzero(seen[0][5])) == [0]
-    X       = _table(13, 8, 8)
-    seen    = []
-    res     = tmpi(b_row=X.sum(1), b_col=X.sum(0), ibounds=(0, None),
-                   reduced=(5, 5), postestimation=post)
+    X    = _table(13, 8, 8)
+    seen = []
+    res  = tmpi(b_row=X.sum(1), b_col=X.sum(0), ibounds=(0, None),
+                reduced=(5, 5), postestimation=post)
     assert [s[1] for s in seen] == [(k,) for k in range(len(res.model))]
     assert all(s[0] is mod for s, mod in zip(seen, res.model))
     _raises(lambda: tmpi(postestimation="x", b_row=B_ROW, b_col=B_COL),
@@ -298,42 +298,42 @@ def test_replaced_symmetric_asymmetric_bounds():
     lohi[1] = (0, 0.1)                                 # x_12 ≤ 0.1 only
     ival    = np.full((3, 3), np.nan)
     ival[1, 0] = 2.0                                   # a known mirror cell
-    kw      = dict(b_row=X.sum(1), b_col=X.sum(0), ibounds=lohi,
-                   symmetric=True)
-    mask    = np.zeros((3, 3), dtype=bool)
+    kw   = dict(b_row=X.sum(1), b_col=X.sum(0), ibounds=lohi,
+                symmetric=True)
+    mask = np.zeros((3, 3), dtype=bool)
     mask[0, 1] = mask[1, 0] = True
-    res     = tmpi(ival=ival, update=True, **kw)
-    ref     = tmp(M=np.eye(9)[[3]], b_val=[2.0], b_row=X.sum(1),
-                  b_col=X.sum(0), bounds=lohi, symmetric=True)
+    res = tmpi(ival=ival, update=True, **kw)
+    ref = tmp(M=np.eye(9)[[3]], b_val=[2.0], b_row=X.sum(1),
+              b_col=X.sum(0), bounds=lohi, symmetric=True)
     assert np.array_equal(res.replaced, mask)
     assert np.array_equal(res.replaced, ref.replaced)
     assert _close(res.x, ref.x, 0.0) and np.isnan(res.x[mask]).all()
     assert np.isnan(res.data[0, 1]) and res.data[1, 0] == 2.0
     assert not np.isnan(res.data[~mask]).any()
-    res     = tmpi(ival=ival, update=True, replace_value=None, **kw)
+    res = tmpi(ival=ival, update=True, replace_value=None, **kw)
     assert not res.replaced.any() and not np.isnan(res.data).any()
     assert res.x[0, 1] > 0.1 and _close(res.x, res.x.T, 0.0)
-    res     = tmpi(ival=ival, update=True, replace_value=-1.0, **kw)
+    res = tmpi(ival=ival, update=True, replace_value=-1.0, **kw)
     assert res.x[0, 1] == -1.0 and res.data[0, 1] == -1.0
 
 def test_replaced_not_converged():
-    X       = _table(14, 8, 8)
-    ival    = _ival(X, 0.5, 15)
-    kw      = dict(ival=ival, b_row=X.sum(1), b_col=X.sum(0),
-                   ibounds=(0, None), update=True)
-    fail    = _step1_fails(lambda: True)
-    res     = _patched(clsp.solver, "_bvls", fail, lambda: tmpi(**kw))
-    known   = ~np.isnan(ival)
+    X     = _table(14, 8, 8)
+    ival  = _ival(X, 0.5, 15)
+    kw    = dict(ival=ival, b_row=X.sum(1), b_col=X.sum(0),
+                 ibounds=(0, None), update=True)
+    fail  = _step1_fails(lambda: True)
+    res   = _patched(clsp.solver, "_bvls", fail, lambda: tmpi(**kw))
+    known = ~np.isnan(ival)
     assert res.model.status["step1"] == "not converged: test"
     assert res.replaced.all() and np.isnan(res.x).all()
     assert np.isnan(res.data[~known]).all()            # missing: replaced
     assert _close(res.data[known], ival[known], 0.0)
     assert np.all(np.isfinite(res.model.x))            # model kept intact
-    res     = _patched(clsp.solver, "_bvls", fail,
-                       lambda: tmpi(replace_value=None, **kw))
+    res = _patched(clsp.solver, "_bvls", fail,
+                   lambda: tmpi(replace_value=None, **kw))
     assert not res.replaced.any() and np.min(res.x) >= 0.0
-    calls   = []
-    fail    = _step1_fails(lambda: calls.append(1) or len(calls) % 4 == 2)
+    calls = []
+    fail  = _step1_fails(lambda: calls.append(1) or len(calls) % 4 == 2)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
         res = _patched(clsp.solver, "_bvls", fail,
@@ -361,15 +361,15 @@ def test_result_container():
 
 # 5. Reduced model and summary()
 def test_reduced_model_passthrough():
-    X       = _table(16, 10, 10) * (1 - np.eye(10))
-    ival    = _ival(X, 0.7, 17)
-    M, bv   = _known(ival)
-    kw      = dict(b_row=X.sum(1), b_col=X.sum(0), reduced=(6, 6))
-    ref     = tmp(M=M, b_val=bv, bounds=(0, None), zero_diagonal="exact",
-                  **kw)
-    res     = tmpi(ival=ival, ibounds=(0, None), zero_diagonal="exact",
-                   update=True, **kw)
-    known   = ~np.isnan(ival)
+    X     = _table(16, 10, 10) * (1 - np.eye(10))
+    ival  = _ival(X, 0.7, 17)
+    M, bv = _known(ival)
+    kw    = dict(b_row=X.sum(1), b_col=X.sum(0), reduced=(6, 6))
+    ref   = tmp(M=M, b_val=bv, bounds=(0, None), zero_diagonal="exact",
+                **kw)
+    res   = tmpi(ival=ival, ibounds=(0, None), zero_diagonal="exact",
+                 update=True, **kw)
+    known = ~np.isnan(ival)
     assert not res.full and len(res.model) == 4
     assert _close(res.x, ref.x, 0.0) and res.sweeps == ref.sweeps
     assert np.min(res.x) >= 0.0 and np.all(np.diag(res.x) == 0.0)
@@ -408,21 +408,21 @@ def test_reduced_repeated_rows():
         assert abs(res.model[0].rho - full.model.rho) < 1e-10
 
 def test_summary():
-    res     = tmpi(b_row=B_ROW, b_col=B_COL, ibounds=(0, None))
-    out     = res.summary()
+    res = tmpi(b_row=B_ROW, b_col=B_COL, ibounds=(0, None))
+    out = res.summary()
     assert isinstance(out, dict) and out == res.summarize()
-    buf     = io.StringIO()
+    buf = io.StringIO()
     with redirect_stdout(buf):
         res.summary(display=True)
     assert "Bounds (x)" in buf.getvalue()
-    X       = _table(18, 8, 8)
-    res     = tmpi(b_row=X.sum(1), b_col=X.sum(0), reduced=(5, 5))
+    X   = _table(18, 8, 8)
+    res = tmpi(b_row=X.sum(1), b_col=X.sum(0), reduced=(5, 5))
     assert isinstance(res.summary(i=3), dict)
     assert isinstance(res.summarize(i=0), dict)
     _raises(lambda: res.summary(), text="block index")
     _raises(lambda: res.summary(i=4), text="i must be in")
     _raises(lambda: res.summary(i=-1), text="i must be in")
-    # TypeError, etc.
+    # values that int() would convert or reject with a TypeError
     for i in (True, "0", np.nan, np.inf, [0], 1j, lambda: 0,
               Fraction(10 ** 400, 1), Fraction(1, 2), 10 ** 400):
         _raises(lambda: res.summary(i=i), text="i must be in 0..3 for")
@@ -433,11 +433,11 @@ def test_summary():
 
 # 6. Options passed to tmpinv and CLSP, error cases
 def test_kwargs_passthrough():
-    X       = _table(19, 5, 5)
-    ival    = _ival(X, 0.6, 20)
-    M, bv   = _known(ival)
-    kw      = dict(b_row=X.sum(1),
-                   b_col=X.sum(0) * 1.05)              # inconsistent
+    X     = _table(19, 5, 5)
+    ival  = _ival(X, 0.6, 20)
+    M, bv = _known(ival)
+    kw    = dict(b_row=X.sum(1),
+                 b_col=X.sum(0) * 1.05)                # inconsistent
     for opts in (dict(zero_diagonal="exact"), dict(zero_diagonal=True),
                  dict(final=False), dict(scale=True), dict(r=2),
                  dict(rcond=True), dict(alpha=0.0), dict(alpha=0.5),
@@ -449,22 +449,22 @@ def test_kwargs_passthrough():
         ref = tmp(M=M, b_val=bv, bounds=(0, None), **kw, **opts)
         assert _close(res.x, ref.x, 1e-10), opts
         assert res.model.status == ref.model.status, opts
-    res     = tmpi(ival=ival, ibounds=(0, None), zero_diagonal="exact", **kw)
+    res = tmpi(ival=ival, ibounds=(0, None), zero_diagonal="exact", **kw)
     assert np.all(np.diag(res.x) == 0.0)
-    res     = tmpi(ival=ival, ibounds=(0, None), final=False, **kw)
+    res = tmpi(ival=ival, ibounds=(0, None), final=False, **kw)
     assert res.model.status["final"] == "skipped"
 
 def test_alpha_validation():
-    kw      = dict(b_row=B_ROW, b_col=B_COL, ibounds=(0, None))
+    kw = dict(b_row=B_ROW, b_col=B_COL, ibounds=(0, None))
     for alpha in ([0.0, 1.0], (0.5,), np.array([0.5]), 2.0, -0.1, np.nan):
         _raises(lambda: tmpi(alpha=alpha, **kw), CLSPError, "alpha")
-    res     = tmpi(alpha=None, **kw)
+    res = tmpi(alpha=None, **kw)
     assert res.model.alpha == 1.0
     assert _close(res.x, tmpi(alpha=1.0, **kw).x, 0.0)
     assert tmpi(alpha=0.25, **kw).model.alpha == 0.25
 
 def test_error_cases():
-    kw      = dict(b_row=B_ROW, b_col=B_COL)
+    kw = dict(b_row=B_ROW, b_col=B_COL)
     _raises(lambda: tmpi(ival=[1.0, 2.0], **kw), text="2D array")
     _raises(lambda: tmpi(ival=np.full((3, 3), np.inf), **kw), text="inf")
     _raises(lambda: tmpi(ival=np.ones((3, 4)), **kw), text="Dimensions")
@@ -480,7 +480,7 @@ def test_error_cases():
     _raises(lambda: tmpi(zero_diagonal="yes", **kw), TMPinvInputError,
             "zero_diagonal")
     _raises(lambda: tmpi(b_row=B_ROW), TMPinvInputError, "Both")
-    err     = TMPinviInputError("message", code=7)
+    err = TMPinviInputError("message", code=7)
     assert str(err) == "message [Code: 7]"
     assert err.as_dict() == {"error": "message", "code": 7}
 
@@ -498,7 +498,7 @@ def test_whole_numbers_and_ival_type():
             "i must be a positive whole number")       # without ival: pytmpinv
     _raises(lambda: tmpi(ival=[["a", "b"], ["c", "d"]], **kw),
             text="ival must be a 2D numeric array")
-    res  = tmpi(b_row=np.ones(8), b_col=np.ones(8), reduced=(5, 5))
+    res = tmpi(b_row=np.ones(8), b_col=np.ones(8), reduced=(5, 5))
     _raises(lambda: res.summarize(i=1.5), text="i must be in")
 
 def test_empty_ibounds():
@@ -553,14 +553,14 @@ def test_tolerance_slack_masked_and_dates():
                                 mask=[[1, 0], [0, 0]]), **kw)
     assert np.array_equal(res.data, ref.data)          # 99 is not used
     assert np.array_equal(res.x, ref.x)
-    d   = np.array([["2026-01-01", "2026-01-02"]] * 2, dtype="datetime64[D]")
+    d = np.array([["2026-01-01", "2026-01-02"]] * 2, dtype="datetime64[D]")
     _raises(lambda: tmpi(ival=d, b_row=[2, 2], b_col=[2, 2]),
             text="ival must be numeric, not a date or time")
 
 def test_nested_masks_dates_and_conversion():
     # a masked row inside a list was used with its hidden value (99 as a
     # known cell), a date inside an object array as its days since 1970, a
-    # failing __array__ raised its RuntimeError, and a scalar total with
+    # failing __array__ raised its RuntimeError and a scalar total with
     # ival a TypeError in len() (found in an external review)
     kw  = dict(b_row=[2, 2], b_col=[2, 2], update=True)
     ref = tmpi(ival=[[np.nan, 1.0], [1.0, 1.0]], **kw)
@@ -592,12 +592,12 @@ def test_masked_complex_dates_cycles_and_callbacks():
     # ival hit the recursion limit and a cyclic total was walked forever,
     # and a callback that cannot take its arguments raised a TypeError
     # inside tmpinvi() (found in an external review)
-    kw  = dict(b_row=[2, 2], b_col=[2, 2])
+    kw = dict(b_row=[2, 2], b_col=[2, 2])
     _raises(lambda: tmpi(ival=np.ma.array([[1 + 2j, 1], [1, 1]],
                                           mask=False), **kw),
             text="ival must be a 2D numeric array")
-    d   = np.array([[np.datetime64("1970-01-02"), 1.0], [1.0, 1.0]],
-                   dtype=object)
+    d = np.array([[np.datetime64("1970-01-02"), 1.0], [1.0, 1.0]],
+                 dtype=object)
     _raises(lambda: tmpi(ival=np.ma.array(d, mask=False), **kw),
             text="ival must be numeric, not a date or time")
     ref = tmpi(ival=[[np.nan, 1.0], [1.0, 1.0]], update=True, **kw)
@@ -614,7 +614,7 @@ def test_masked_complex_dates_cycles_and_callbacks():
     cyc.append(cyc)
     _raises(lambda: tmpi(b_row=cyc, b_col=[1, 2]), error=TMPinvInputError,
             text="b_row must not contain itself")
-    r   = [np.nan, 1.0]
+    r = [np.nan, 1.0]
     # [r, r]: no cycle
     assert np.isfinite(tmpi(ival=[r, r], **kw).x).all()
     for cb, text in ((dict(preestimation=lambda: None), "preestimation must "
@@ -645,15 +645,15 @@ def test_ival_selection_rows():
     # M holds only the rows of the identity for the observed cells; the
     # full identity of size (m p) x (m p) is never built (800 MB for a
     # 100 x 100 table, 65 GB for 300 x 300)
-    mod   = sys.modules["tmpinvi.tmpinvi"]
-    seen  = {}
-    real  = mod.tmpinv
+    mod  = sys.modules["tmpinvi.tmpinvi"]
+    seen = {}
+    real = mod.tmpinv
     class _Stop(Exception):
         pass
     def fake(*args, **kwargs):
         seen.update(kwargs)
         raise _Stop
-    ival  = np.full((300, 300), np.nan)
+    ival = np.full((300, 300), np.nan)
     ival[7, 11] = 2.0
     ival[299, 0] = 3.0
     mod.tmpinv = fake
@@ -672,13 +672,33 @@ def test_ival_selection_rows():
     assert M.sum() == 2.0
     assert np.array_equal(seen["b_val"].ravel(), [2.0, 3.0])
     # the fit equals tmpinv with the explicit selection rows
-    ival  = np.full((3, 3), np.nan)
+    ival = np.full((3, 3), np.nan)
     ival[0, 0], ival[1, 2] = X_AP[0, 0], X_AP[1, 2]
-    idx   = ~np.isnan(ival.ravel())
-    ref   = tmp(b_row=B_ROW, b_col=B_COL, M=np.eye(9)[idx],
-                b_val=ival.ravel()[idx])
-    res   = tmpi(ival=ival, b_row=B_ROW, b_col=B_COL)
+    idx = ~np.isnan(ival.ravel())
+    ref = tmp(b_row=B_ROW, b_col=B_COL, M=np.eye(9)[idx],
+              b_val=ival.ravel()[idx])
+    res = tmpi(ival=ival, b_row=B_ROW, b_col=B_COL)
     assert np.array_equal(res.x, ref.x)
+
+# 5.0.1: the shape of ival is checked against totals of any array type
+def test_ival_shape_any_totals():
+    ival = np.array([[np.nan, 0.5, np.nan, np.nan]])
+    for br, bc in ((np.array([1., 2.]), np.array([1.5, 1.5])),
+                   (np.array([[1., 2.]]), np.array([[1.5, 1.5]])),
+                   (np.array([[1.], [2.]]), np.array([[1.5], [1.5]]))):
+        _raises(lambda: tmpi(ival=ival, b_row=br, b_col=bc,
+                             bounds=(0, None)), TMPinviInputError,
+                "Dimensions of ival")
+        ok = tmpi(ival=ival.reshape(2, 2), b_row=br, b_col=bc,
+                  bounds=(0, None))
+        assert np.allclose(ok.x, [[0.5, 0.5], [1.0, 1.0]])
+    try:
+        import pandas as pd
+    except ImportError:
+        return
+    _raises(lambda: tmpi(ival=ival, b_row=pd.Series([1., 2.]),
+                         b_col=pd.Series([1.5, 1.5]), bounds=(0, None)),
+            TMPinviInputError, "Dimensions of ival")
 
 # Plain-script runner
 if __name__ == "__main__":

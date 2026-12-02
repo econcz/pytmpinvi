@@ -1,19 +1,19 @@
 import datetime
 import inspect
 import numbers
-import numpy                       as np
-from   typing          import Any, Callable
-from   collections.abc import Sequence as sq
+import numpy as np
+from typing import Any, Callable
 
-from   tmpinv import tmpinv
+from tmpinv import tmpinv
 
 class TMPinviInputError(Exception):
     """
-    Exception class for TMPinvi-related input errors.
+    Exception raised for malformed or missing input of tmpinvi() or of
+    TMPinviResult.summary().
 
-    Represents internal failures in Interactive Tabular Matrix Problems via
-    Pseudoinverse Estimation routines due to malformed or missing input.
-    Supports structured messaging and optional diagnostic augmentation.
+    The message and an optional error code are stored as attributes;
+    str() appends the code, and as_dict() returns both for structured
+    logging.
 
     Parameters
     ----------
@@ -35,17 +35,20 @@ class TMPinviInputError(Exception):
     -----
     raise TMPinviInputError("ival must be a 2D array", code=201)
     """
-    def __init__(self, message: str = "An error occurred in TMPinvi",
-                 code: int | str | None = None):
+    def __init__(
+        self,
+        message: str = "An error occurred in TMPinvi",
+        code: int | str | None = None,
+    ):
         self.message = message
         self.code    = code
-        full_message = f"{message} (Code: {code})" if code is not None         \
-                                                   else message
+        full_message = (f"{message} (Code: {code})" if code is not None
+                        else message)
         super().__init__(full_message)
 
     def __str__(self) -> str:
-        return self.message if self.code is None                               \
-                            else f"{self.message} [Code: {self.code}]"
+        return (self.message if self.code is None
+                else f"{self.message} [Code: {self.code}]")
 
     def as_dict(self) -> dict:
         """
@@ -55,7 +58,7 @@ class TMPinviInputError(Exception):
 
 class TMPinviResult:
     """
-    Result container for TMPinvi estimation.
+    Result container of tmpinvi().
 
     Attributes
     ----------
@@ -63,17 +66,21 @@ class TMPinviResult:
         Indicates if this result comes from the full (non-reduced) model.
 
     model : CLSP or list of CLSP
-        A single CLSP object in the full model, or a list of CLSP objects
-        for each reduced block in the reduced model.
+        A single CLSP object in the full model, or a list of CLSP objects,
+        one per block (row-block by row-block), in the reduced model: the
+        block fits of the last sweep.
 
     x : np.ndarray
-        Final estimated solution matrix of shape (m, p).
+        The fitted table of shape (m, p): every cell comes from the fit,
+        including the cells observed in `ival` (symmetrized if
+        symmetric=True, with `replace_value` in the replaced cells).
 
     data : np.ndarray
-        Processed output matrix of shape (m, p). If `update=True` and `ival` is
-        supplied in `tmpinvi()`, `data` contains `ival` with missing entries
-        replaced by fitted values from `x`. Otherwise, data contains the fitted
-        solution matrix `x`.
+        Processed output matrix of shape (m, p). If `update=True` and
+        `ival` is supplied in `tmpinvi()`, `data` is `ival` with only its
+        missing entries replaced by the fitted values from `x`, so that
+        the observed cells keep their observed values. Otherwise, `data`
+        is the fitted table `x`.
 
     replaced : np.ndarray
         Boolean mask of shape (m, p) of the cells of `x` set to
@@ -93,12 +100,16 @@ class TMPinviResult:
                          else np.asarray(result.replaced, dtype=bool))
         self.sweeps   = getattr(result, "sweeps", None)
 
-    def summarize(self, i: int | None = None, display : bool = False):
+    def summarize(self, i: int | None = None, display: bool = False):
+        """
+        An alias of summary().
+        """
         return self.summary(i=i, display=display)
 
     def summary(self, i: int | None = None, display: bool = False):
         """
-        Return or print a summary for the TMPinvi estimator.
+        Return or print the summary of the CLSP fit (of block `i` in the
+        reduced model).
 
         Parameters
         ----------
@@ -109,10 +120,10 @@ class TMPinviResult:
             If True, prints the summary instead of returning a dictionary
             (True, False, 0 or 1, else a TMPinviInputError).
         """
-        # as in pyclsp
-        if  not (isinstance(display, (bool, np.bool_)) or
-                 (isinstance(display, numbers.Integral) and
-                  display in (0, 1))):
+        # True, False, 0 or 1, as in pyclsp
+        if not (isinstance(display, (bool, np.bool_)) or
+                (isinstance(display, numbers.Integral) and
+                 display in (0, 1))):
             raise TMPinviInputError("display must be True or False.")
         display = bool(display)
         if not isinstance(self.model, list):
@@ -124,84 +135,90 @@ class TMPinviResult:
                 .summarize(display=display))
 
 def tmpinvi(
-    ival:           Any                                       = None,
-    ibounds:        Any | Callable[[np.ndarray | None], Any]  = None,
-    preestimation:  Callable[[np.ndarray | None], Any] | None = None,
-    postestimation: Callable[...,                 Any] | None = None,
-    update:         bool                                      = False,
-    *args, **kwargs
+    ival: Any = None,
+    ibounds: Any | Callable[[np.ndarray | None], Any] = None,
+    preestimation: Callable[[np.ndarray | None], Any] | None = None,
+    postestimation: Callable[..., Any] | None = None,
+    update: bool = False,
+    *args,
+    **kwargs,
 ) -> TMPinviResult:
     """
     Solve an interactive tabular matrix estimation problem via Convex Least
     Squares Programming (CLSP) with exactly enforced cell-value bounds.
 
+    tmpinvi() estimates the model of tmpinv() and adds prior cell
+    information (`ival`), dynamic bounds (`ibounds`), hooks called before
+    and after the estimation and the completion of `ival` (`update`).
+
     Parameters
     ----------
     ival : array_like or None, default = None
-        Prior information on known cell values. If supplied and not entirely
-        missing, `ival` is flattened and used to construct `b_val` and the
-        corresponding identity-subset model matrix `M` internally. Missing
-        entries (np.nan, also the masked entries of an np.ma array, inside
-        lists, tuples and object arrays as well) are ignored; dates and
-        times at any depth (also unmasked entries of a masked array),
-        complex values and a list or array that contains itself raise a
-        TMPinviInputError. If all entries
-        of `ival` are np.nan, no prior information is used and `b_val` and
-        `M` are not passed to `tmpinv()`. When `ival` is provided, it
-        overrides any `b_val` or `M` arguments supplied through keyword
-        arguments. The known values are least-squares rows, like the
-        totals. `ival` must have the shape of the table (m, p) and must not
-        contain inf.
-    ibounds : tuple, list, np.ndarray, callable, or None, default = None
-        Dynamic cell-value bounds passed to `tmpinv(bounds=...)`. The object
-        supplied to `ibounds` may be created or modified programmatically
-        (for example within `preestimation()`). If a single pair such as (low,
-        high) is provided, it is applied uniformly to all cells. Alternatively,
-        a list of m * p pairs (row-major) or an array of shape (m * p, 2) may
-        be supplied to specify cell-specific bounds; None, np.nan and
-        ±np.inf denote an unbounded side, low = high fixes a cell. If
-        callable, it is called as `ibounds(ival)` after `preestimation()`,
-        and its return value is used as the bounds. The bounds are enforced
-        exactly by CLSP. When `ibounds` is not None, it overrides any
-        `bounds` argument supplied through keyword arguments.
+        Prior information on known cell values, an m × p matrix with
+        np.nan for the missing cells. If supplied and not entirely
+        missing, `ival` is flattened (row-major) and used to construct
+        `b_val` and the corresponding identity-subset model matrix `M`.
+        The known values are least-squares rows, like the totals.
+
+        - Missing entries (np.nan, also the masked entries of an np.ma
+          array, inside lists, tuples and object arrays as well) are
+          ignored. If all entries are missing, no prior information is
+          used, and `b_val` and `M` are not passed to `tmpinv()`.
+        - When `ival` is provided, it overrides any `b_val` or `M`
+          arguments supplied through keyword arguments.
+        - `ival` must have the shape of the table (m, p) and must not
+          contain inf. Dates and times at any depth (also unmasked
+          entries of a masked array), complex values and a list or array
+          that contains itself raise a TMPinviInputError.
+    ibounds : tuple, list, np.ndarray, callable or None, default = None
+        Dynamic cell-value bounds passed to `tmpinv(bounds=...)`. The
+        object supplied to `ibounds` may be created or modified
+        programmatically (e.g. within `preestimation()`). A single pair
+        (low, high) is applied to all cells; a list of m * p pairs
+        (row-major) or an array of shape (m * p, 2) gives cell-specific
+        bounds. None, np.nan and ±np.inf denote an unbounded side; low =
+        high fixes a cell. If callable, it is called as `ibounds(ival)`
+        after `preestimation()`, and its return value is used as the
+        bounds. The bounds are enforced exactly by CLSP. When `ibounds`
+        is not None, it overrides any `bounds` argument supplied through
+        keyword arguments.
     preestimation : callable or None, default = None
         A function executed prior to model estimation. If supplied, it is
-        called as `preestimation(ival)` and may perform arbitrary preparatory
-        steps, such as constructing dynamic bounds or modifying objects in
-        the calling environment. The return value is ignored. A callable
-        `ibounds`, `preestimation` or `postestimation` that cannot be
-        called with these arguments raises a TMPinviInputError before the
-        estimation; an error raised inside it is passed on unchanged.
+        called as `preestimation(ival)` and may perform arbitrary
+        preparatory steps, such as constructing dynamic bounds or
+        modifying objects in the calling environment. The return value is
+        ignored. A callable `ibounds`, `preestimation` or `postestimation`
+        that cannot be called with its arguments raises a
+        TMPinviInputError before the estimation; an error raised inside it
+        is passed on unchanged.
     postestimation : callable or None, default = None
-        A function executed after model estimation. For a full model, it is
-        called as `postestimation(model)`. For reduced (block-wise) models,
-        it is called as `postestimation(model_i, i)` for each block index
-        `i` (block fits of the last sweep). The model is the fitted CLSP
+        A function executed after model estimation. For a full model, it
+        is called as `postestimation(model)`; for reduced (block-wise)
+        models, as `postestimation(model_i, i)` for each block index `i`
+        (the block fits of the last sweep). The model is the fitted CLSP
         object (with `x`, `status`, `rho`, `residual`, `fixed`, ...),
         before the symmetrization and the replacement of `tmpinv()`. The
         return value is ignored.
     update : bool, default = False
-        If True and `ival` is supplied, missing entries (np.nan) in `ival`
-        are replaced by the corresponding fitted values from `result.x`. The
-        updated matrix is returned in the `result.data` component. If False,
-        the data component contains the fitted solution matrix `result.x`.
+        If True and `ival` is supplied, `result.data` is `ival` with only
+        its missing entries (np.nan) replaced by the corresponding fitted
+        values from `result.x`; the observed cells keep their observed
+        values. If False, `result.data` is the fitted table `result.x`.
         Cells set to `replace_value` in `result.x` are carried into
         `result.data` only where `ival` is missing.
     *args, **kwargs : additional arguments
         Passed directly to tmpinv() and CLSP (e.g. b_row, b_col, S, i, j,
         zero_diagonal, reduced, sweep_limit, symmetric, replace_value,
         tolerance, iteration_limit, r, Z, rcond, final, alpha, scale,
-        slack_sign, and CVXPY solver arguments).
+        slack_sign and CVXPY solver arguments).
 
     Returns
     -------
     TMPinviResult
-        An object containing the fitted CLSP model(s), the solution matrix `x`,
-        the mask `replaced`, the number of block sweeps `sweeps` (reduced
-        model), and the processed matrix `data`. If `update=True` and `ival`
-        is supplied, `data` contains `ival` with missing entries replaced by
-        fitted values from `x`. Otherwise, data contains the fitted solution
-        matrix `x`.
+        An object containing the fitted CLSP model(s), the fitted table
+        `x`, the mask `replaced`, the number of block sweeps `sweeps`
+        (reduced model) and the processed matrix `data` (`ival` completed
+        from `x` if `update=True` and `ival` is supplied, otherwise `x`).
 
     Examples
     --------
@@ -218,13 +235,13 @@ def tmpinvi(
      [1.     1.8333 2.1667]
      [0.8333 2.1667 3.    ]]
     """
-    # adjust and preprocess options
-    if  not (isinstance(update, (bool, np.bool_)) or
-             (isinstance(update, numbers.Integral) and update in (0, 1))):
+    # (ival) Check the options and convert ival to a float64 array
+    if not (isinstance(update, (bool, np.bool_)) or
+            (isinstance(update, numbers.Integral) and update in (0, 1))):
         raise TMPinviInputError("update must be True or False.")
-    if  ival             is not None:
+    if ival is not None:
         try:
-            # masked: np.nan, at any depth
+            # masked entries become np.nan, at any depth
             ival = _missing(ival)
             # a date or time would give days or seconds since 1970
             if np.asarray(ival).dtype.kind in "mM":
@@ -244,38 +261,36 @@ def tmpinvi(
             raise TMPinviInputError(f"ival could not be converted to a "
                                     f"numeric array ({type(e).__name__}: "
                                     f"{e}).") from e
-        if  ival.ndim  != 2:
+        if ival.ndim != 2:
             raise TMPinviInputError("ival must be a 2D array.")
-        if  np.isinf(ival).any():
+        if np.isinf(ival).any():
             raise TMPinviInputError("ival must not contain inf.")
-        # other totals (a scalar, an object with no len()) are checked by
-        # tmpinv()
-        n_row, n_col = (len(v) if isinstance(v, sq) or
-                        (isinstance(v, np.ndarray) and v.ndim) else
-                        None for v in (kwargs.get("b_row"),
-                                       kwargs.get("b_col")))
-        if  (n_row is not None and n_col is not None and
-             ival.shape != (n_row * _whole(kwargs.get("i", 1), "i"),
-                            n_col * _whole(kwargs.get("j", 1), "j"))):
+        # the totals as tmpinv() reads them (a vector or a matrix of one
+        # row or column, e.g. a pandas Series); others are checked there
+        n_row, n_col = (_n_totals(v) for v in (kwargs.get("b_row"),
+                                               kwargs.get("b_col")))
+        if (n_row is not None and n_col is not None and
+            ival.shape != (n_row * _whole(kwargs.get("i", 1), "i"),
+                           n_col * _whole(kwargs.get("j", 1), "j"))):
             raise TMPinviInputError("Dimensions of ival and the table "
                                     "(b_row, b_col, i, j) do not match.")
-        kwargs.pop("b_val",     None)
-        kwargs.pop("M",         None)
-    if  ibounds          is not None:
-        kwargs.pop("bounds",    None)
-    if  preestimation    is not None and not callable(preestimation):
+        kwargs.pop("b_val", None)
+        kwargs.pop("M", None)
+    if ibounds is not None:
+        kwargs.pop("bounds", None)
+    if preestimation is not None and not callable(preestimation):
         raise TMPinviInputError("preestimation must be callable.")
-    if  postestimation   is not None and not callable(postestimation):
+    if postestimation is not None and not callable(postestimation):
         raise TMPinviInputError("postestimation must be callable.")
-    if  preestimation    is not None and not _accepts(preestimation, 1):
+    if preestimation is not None and not _accepts(preestimation, 1):
         raise TMPinviInputError("preestimation must accept one argument "
                                 "(ival).")
-    if  callable(ibounds) and not _accepts(ibounds, 1):
+    if callable(ibounds) and not _accepts(ibounds, 1):
         raise TMPinviInputError("ibounds must accept one argument (ival).")
-    # called as (model) or (model_i, i)
-    if  postestimation   is not None:
-        if  kwargs.get("reduced") is None:
-            if  not _accepts(postestimation, 1):
+    # postestimation is called as (model) or as (model_i, i)
+    if postestimation is not None:
+        if kwargs.get("reduced") is None:
+            if not _accepts(postestimation, 1):
                 raise TMPinviInputError("postestimation must accept one "
                                         "argument (model).")
         elif not _accepts(postestimation, 2):
@@ -283,75 +298,75 @@ def tmpinvi(
                                     "arguments (model, i) in the reduced "
                                     "model.")
 
-    # run preestimation function
-    if  preestimation    is not None:
+    # call preestimation(ival); its changes of ival in place are used
+    if preestimation is not None:
         preestimation(ival)
 
-    # construct prior-information block
-    if  ival             is not None:
-        if  not np.all(np.isnan(ival)):
+    # (M), (b_val) The known cells of ival as model rows (row-major)
+    if ival is not None:
+        if not np.all(np.isnan(ival)):
             b_raw           = ival.ravel(order="C")
             idx             = ~np.isnan(b_raw)
             kwargs["b_val"] = b_raw[idx].reshape(-1, 1)
             cells           = np.flatnonzero(idx)
-            # rows of I only, not the full I
+            # rows of I only; the full I is never built
             M               = np.zeros((cells.size, b_raw.size),
                                        dtype=np.float64)
             M[np.arange(cells.size), cells] = 1.0
-            kwargs["M"]     = M
+            kwargs["M"] = M
 
-    # construct dynamic bounds
-    if  callable(ibounds):
-        ibounds             = ibounds(ival)
+    # (ibounds) A callable ibounds is called after preestimation()
+    if callable(ibounds):
+        ibounds = ibounds(ival)
 
-    # perform estimation
-    if  ibounds          is not None:
-        kwargs["bounds"]    = ibounds
+    # (result) Estimate the model with tmpinv()
+    if ibounds is not None:
+        kwargs["bounds"] = ibounds
     result = tmpinv(*args, **kwargs)
 
-    # run postestimation function
-    if  postestimation   is not None:
-        if  result.full:
+    # call postestimation with the full fit or with each block fit
+    if postestimation is not None:
+        if result.full:
             postestimation(result.model)
         else:
             for i, model_i in enumerate(result.model):
                 postestimation(model_i, i)
 
-    # generate, update, or replace data from result.x
+    # (data) ival with its missing cells filled from result.x, or result.x
     x = np.asarray(result.x, dtype=np.float64)
-    if  update and ival  is not None:
-        if  ival.shape != x.shape:
+    if update and ival is not None:
+        if ival.shape != x.shape:
             raise TMPinviInputError(
                 "Dimensions of ival and result.x do not match."
             )
-        data           = ival.copy()
-        missing        = np.isnan(data)
-        data[missing]  = x[missing]
+        data          = ival.copy()
+        missing       = np.isnan(data)
+        data[missing] = x[missing]
     else:
-        data           = x
+        data = x
 
     return TMPinviResult(result, data)
 
 def _block(i, n):
     """
     Return the block index `i` as an int if it is a scalar, finite whole
-    number in 0..n-1; otherwise raise a TMPinviInputError (also for bools,
+    number in 0..n-1; otherwise raise a TMPinviInputError, also for bools,
     strings, lists, complex numbers and functions, which int() would
-    convert or reject with a TypeError).
+    convert or reject with a TypeError.
     """
     # nan, inf: False; no float(), which overflows for a Fraction(10**400)
-    if  (isinstance(i, (bool, np.bool_)) or
-         not isinstance(i, numbers.Real) or
-         not 0 <= i <= n - 1 or i != int(i)):
+    if (isinstance(i, (bool, np.bool_)) or
+        not isinstance(i, numbers.Real) or
+        not 0 <= i <= n - 1 or i != int(i)):
         raise TMPinviInputError(f"i must be in 0..{n - 1} for reduced model.")
     return int(i)
 
 def _accepts(f, n):
     """
     Return False if the callable `f` cannot be called with `n` positional
-    arguments (e.g. lambda: None as preestimation, called with ival), True
-    otherwise, also if its signature cannot be read (some built-ins). An
-    error raised inside `f` is not caught by tmpinvi().
+    arguments (e.g. lambda: None as preestimation, which is called with
+    ival); True otherwise, also if its signature cannot be read (some
+    built-ins). An error raised inside `f` is not caught by tmpinvi().
     """
     try:
         sig = inspect.signature(f)
@@ -365,54 +380,75 @@ def _accepts(f, n):
 
 def _missing(x, path=frozenset()):
     """
-    Return `x` with its masked entries (np.ma) replaced by np.nan, the
-    missing cells of `ival`, also inside lists, tuples and object arrays
-    (np.asarray() would use their hidden values); a date or time
-    (datetime64, timedelta64, datetime.date, .time, .timedelta) at any
-    depth, also an unmasked entry of a masked object array, and a list or
-    object array that contains itself (`path`: the ids of the enclosing
-    containers) raise a TMPinviInputError. A masked complex array raises a
-    ValueError, as a complex ival does (astype() dropped the imaginary
-    part).
+    Return `x` with its masked entries (np.ma) replaced by np.nan.
+
+    Masked entries are missing cells of `ival`, also inside lists, tuples
+    and object arrays (np.asarray() would use their hidden values).
+
+    - A date or time (datetime64, timedelta64, datetime.date, .time,
+      .timedelta) at any depth, also an unmasked entry of a masked object
+      array, raises a TMPinviInputError.
+    - A list or object array that contains itself raises a
+      TMPinviInputError (`path`: the ids of the enclosing containers).
+    - A masked complex array raises a ValueError, as a complex ival does
+      (astype() would drop the imaginary part).
     """
     when = (np.datetime64, np.timedelta64, datetime.date, datetime.time,
             datetime.timedelta)
-    if  x is np.ma.masked:
+    if x is np.ma.masked:
         return np.nan
-    if  isinstance(x, when) or (isinstance(x, np.ndarray) and
-                                x.dtype.kind in "mM"):
+    if isinstance(x, when) or (isinstance(x, np.ndarray) and
+                               x.dtype.kind in "mM"):
         raise TMPinviInputError("ival must be numeric, not a date or time "
                                 "(convert it to numbers explicitly).")
-    if  np.ma.isMaskedArray(x) and x.dtype != object:
-        # 1+2j gave 1 with a ComplexWarning
-        if  x.dtype.kind == "c":
+    if np.ma.isMaskedArray(x) and x.dtype != object:
+        # astype() would turn 1+2j into 1 (with a ComplexWarning)
+        if x.dtype.kind == "c":
             raise ValueError
         return np.ma.filled(x.astype(np.float64), np.nan)
-    if  not (isinstance(x, (list, tuple)) or
-             (isinstance(x, np.ndarray) and x.dtype == object)):
+    if not (isinstance(x, (list, tuple)) or
+            (isinstance(x, np.ndarray) and x.dtype == object)):
         return x
-    if  id(x) in path:                                 # inside itself
+    if id(x) in path:                                  # inside itself
         raise TMPinviInputError("ival must not contain itself (a cyclic "
                                 "list or array).")
     path = path | {id(x)}
-    if  isinstance(x, (list, tuple)):
+    if isinstance(x, (list, tuple)):
         return [_missing(v, path) for v in x]
     # all False if x is not masked; its entries, not rows
     mask = np.ma.getmaskarray(x)
     out  = np.empty(x.shape, dtype=object)
     for k, v in np.ndenumerate(np.ma.getdata(x)):
-        # (a datetime64 gave 1 via astype)
+        # masked: np.nan; unmasked: checked (astype() made a date a number)
         out[k] = np.nan if mask[k] else _missing(v, path)
     return out
+
+def _n_totals(v):
+    """
+    Return the number of totals in `v` as tmpinv() counts them (a vector
+    or a matrix of one row or column), or None for the inputs that the
+    check of ival skips and tmpinv() checks itself (None, a scalar, a
+    2 × 2 matrix or a non-numeric object).
+    """
+    if v is None:
+        return None
+    try:
+        a = np.asarray(v, dtype=np.float64)
+    except Exception:
+        return None
+    if a.ndim == 0 or a.ndim > 2 or (a.ndim == 2 and min(a.shape) > 1):
+        return None
+    return a.size
 
 def _whole(x, name):
     """
     Return `x` as an int if it is a scalar, finite, positive whole number;
     otherwise raise a TMPinviInputError.
     """
-    if  (isinstance(x, (bool, np.bool_)) or
-         not isinstance(x, numbers.Real) or
-         not (isinstance(x, numbers.Integral) or np.isfinite(x)) or
-         x < 1 or x != int(x)):                        # 10**400: no float
+    if (isinstance(x, (bool, np.bool_)) or
+        not isinstance(x, numbers.Real) or
+        not (isinstance(x, numbers.Integral) or np.isfinite(x)) or
+        x < 1 or x != int(x)):                         # 10**400: no float
         raise TMPinviInputError(f"{name} must be a positive whole number.")
     return int(x)
+# an extra line to even the total number
