@@ -1,5 +1,5 @@
 """
-Regression and acceptance tests for pytmpinvi 5.0.1.
+Regression and acceptance tests for pytmpinvi 5.1.0.
 
 The references are computed with numpy, pytmpinv's tmpinv and pyclsp's CLSP
 only. Runs under pytest or as a plain script: `python tests/test_tmpinvi.py`.
@@ -110,7 +110,7 @@ def test_imports_package_under_test():
     path = Path(tmpinvi.__file__).resolve().parent
     assert (path != ROOT / "tmpinvi") if INSTALLED else (path == ROOT /
                                                          "tmpinvi")
-    assert tmpinvi.__version__ == "5.0.1"
+    assert tmpinvi.__version__ == "5.1.0"
     assert tmpinv.__version__.split(".")[0] == "5"
     assert clsp.__version__.split(".")[0] == "5"
 
@@ -699,6 +699,95 @@ def test_ival_shape_any_totals():
     _raises(lambda: tmpi(ival=ival, b_row=pd.Series([1., 2.]),
                          b_col=pd.Series([1.5, 1.5]), bounds=(0, None)),
             TMPinviInputError, "Dimensions of ival")
+
+# 5.0.1: stopping rule and check of the reduced model (external review)
+def _reduced(**kw):
+    """tmpi(**kw) and the messages of its "Reduced model" warnings."""
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        res = tmpi(**kw)
+    return res, [str(v.message) for v in w
+                 if str(v.message).startswith("Reduced model")]
+
+def test_reduced_mixed_scale_stop():
+    # diag(1e8, 1, 1, 1), every diagonal cell known: the sweeps stopped
+    # after 22 sweeps at 0.398 on the unit diagonal, without a warning
+    X      = np.diag([1e8, 1.0, 1.0, 1.0])
+    ival   = np.where(np.eye(4) > 0, X, np.nan)
+    sweeps = []
+    for ib in ((0, None), (0, 2e8)):
+        res, w = _reduced(ival=ival, ibounds=ib, update=True,
+                          b_row=X.sum(1), b_col=X.sum(0), reduced=(3, 3))
+        assert np.allclose(np.diag(res.x), np.diag(X), rtol=1e-6, atol=0)
+        assert not w and res.converged is True, w
+        assert res.check["change"] <= 1.0 and res.check["residual"] <= 1.0
+        assert _close(res.data, X, 1e-6)
+        sweeps.append(res.sweeps)
+    res = tmpi(ival=ival, b_row=X.sum(1), b_col=X.sum(0))
+    assert res.converged is None and res.check is None  # full model
+    # the same sweeps in units of 1e-9 and 1e6; above 1.3e154, ‖b‖₂
+    # overflowed and the sweeps stopped after one sweep, 25 % off
+    for u in (1e-9, 1e6, 1e160):
+        out, w = _reduced(ival=ival * u, ibounds=(0, None),
+                          b_row=X.sum(1) * u, b_col=X.sum(0) * u,
+                          reduced=(3, 3))
+        assert not w and out.converged and out.sweeps > 1, u
+        assert np.allclose(np.diag(out.x), np.diag(X) * u, rtol=1e-6,
+                           atol=0), u
+        assert u == 1e160 or out.sweeps == sweeps[0], u
+
+def test_reduced_zero_table_and_zero_rows():
+    res, w = _reduced(b_row=np.zeros(4), b_col=np.zeros(4),
+                      ibounds=(0, None), reduced=(3, 3))
+    assert res.sweeps == 1 and res.converged and not w
+    assert res.check == {"change": 0.0, "residual": 0.0}
+    assert np.all(res.x == 0.0)
+    # a zero row and column (cells ≥ 0): a false warning on 6 of 20
+    # consistent tables (pytmpinv)
+    rng = np.random.default_rng(5004)
+    m, p = rng.integers(7, 10, size=2)
+    X   = rng.uniform(0, 10, size=(m, p))
+    X[:3, :3] = 0.0
+    X[rng.integers(3, m), :] = 0.0
+    X[:, rng.integers(3, p)] = 0.0
+    res, w = _reduced(ival=_ival(X, 0.9, 5), b_row=X.sum(1),
+                      b_col=X.sum(0), ibounds=(0, None), reduced=(4, 4))
+    assert not w and res.converged and res.check["residual"] <= 1.0, w
+    assert np.sum(res.x[X.sum(1) == 0]) < 1e-11
+    assert _close(res.x.sum(1), X.sum(1), 1e-8)
+
+def test_reduced_check_policy_and_replacement():
+    # totals that disagree: no warning, settled (converged)
+    rng  = np.random.default_rng(13011)
+    m, p = rng.integers(6, 10, size=2)
+    X    = rng.uniform(0, 10, size=(m, p))
+    ival = _ival(X, 0.85, 1)
+    kw   = dict(ival=ival, b_row=X.sum(1), ibounds=(0, None),
+                b_col=X.sum(0) * (1 + 1e-3 * rng.standard_normal(p)))
+    res, w = _reduced(reduced=(4, 4), **kw)
+    assert not w and res.converged and res.check["residual"] > 1.0, w
+    fit = lambda x: np.r_[x.sum(1), x.sum(0), x[~np.isnan(ival)]]
+    assert _close(fit(res.x), fit(tmpi(**kw).x), 1e-6)  # the fitted values
+    # a known value that conflicts with totals that agree: warned
+    ival = np.full((3, 3), np.nan)
+    ival[0, 0] = 3.0
+    res, w = _reduced(ival=ival, b_row=[2.0] * 3, b_col=[2.0] * 3,
+                      ibounds=(0, None), reduced=(3, 3))
+    assert res.converged and len(w) == 1 and "unmet" in w[0], w
+    assert res.check["residual"] > 1.0
+    # a block fit that did not converge in the last sweep: its cells are
+    # replaced and the result is not converged (copied from tmpinv)
+    X     = _table(14, 8, 8)
+    calls = []
+    fail  = _step1_fails(lambda: calls.append(1) or len(calls) % 4 == 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        res = _patched(clsp.solver, "_bvls", fail,
+                       lambda: tmpi(ival=_ival(X, 0.8, 15), b_row=X.sum(1),
+                                    b_col=X.sum(0), ibounds=(0, None),
+                                    reduced=(5, 5)))
+    assert res.replaced.any() and res.converged is False
+    assert np.isnan(res.check["residual"]) and res.check["change"] <= 1.0
 
 # Plain-script runner
 if __name__ == "__main__":

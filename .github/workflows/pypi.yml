@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # NOTE: the tests install the dependencies pytmpinv>=5.0.1 and pyclsp>=5.0.1
-  # from PyPI, so pytmpinv 5.0.1 and pyclsp 5.0.1 must be published on PyPI
+  # NOTE: the tests install the dependencies pytmpinv>=5.1.0 and pyclsp>=5.1.0
+  # from PyPI, so pytmpinv 5.1.0 and pyclsp 5.1.0 must be published on PyPI
   # before a release of pytmpinvi.
   test:
     runs-on: ubuntu-latest

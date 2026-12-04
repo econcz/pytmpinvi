@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 
+## [5.1.0] – 2026-12-04
+
+### Added
+
+- Reduced model: `TMPinviResult.converged` and `TMPinviResult.check`, copied from the result of pytmpinv's `tmpinv()` (whether the sweeps settled, and the stopping criterion of the last sweep and the largest residual of a total or known value, each in units of its tolerance).
+
+### Changed
+
+- Requires pytmpinv ≥ 5.1.0, and through it pyclsp ≥ 5.1.0 (componentwise tolerances, connected blocks, range-safe norms; see their changelogs).
+
+### Fixed
+
+- Through pytmpinv, the sweeps of the reduced model stop when the change of every cell is within `tolerance` of its own scale (plus a rounding floor; times q/(1 − q) while they contract slowly by a factor q), instead of `tolerance`·max|x|, which stopped small cells next to large ones far from the fit without a warning (a 4 × 4 table diag(10⁸, 1, 1, 1) with its diagonal known and `reduced=(3, 3)` at 0.40 instead of 1 on the diagonal); a total or known value left unmet while the row and column totals agree issues a *RuntimeWarning*. Found in an external review.
+- Through pytmpinv, a NumPy complex number in an `ibounds` pair (e.g. `[(0, np.complex128(2 + 7j))]`) was made real with a *ComplexWarning*; it now raises a *TMPinvInputError* ("bounds must be real, not complex."). Found in an external review.
+
 ## [5.0.1] – 2026-12-02
 
 Version 5.0.1 fixes the defects found in an external review of version 5.0.0.

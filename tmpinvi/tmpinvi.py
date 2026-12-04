@@ -89,16 +89,29 @@ class TMPinviResult:
     sweeps : int or None
         Number of block sweeps in the reduced model (None in the full
         model).
+
+    converged : bool or None
+        Reduced model: True if the sweeps settled within `sweep_limit`,
+        every block fit of the last sweep converged and no cell was
+        replaced (copied from `tmpinv()`); None in the full model.
+
+    check : dict or None
+        Reduced model: "change", the stopping criterion of the last sweep,
+        and "residual", the largest residual of a total or known value of
+        `x`, each in units of its tolerance (≤ 1: settled, met; copied
+        from `tmpinv()`); None in the full model.
     """
     def __init__(self, result, data: np.ndarray):
-        self.full     = result.full
-        self.model    = result.model
-        self.x        = np.asarray(result.x, dtype=np.float64)
-        self.data     = data
-        self.replaced = (np.zeros(self.x.shape, dtype=bool)
-                         if getattr(result, "replaced", None) is None
-                         else np.asarray(result.replaced, dtype=bool))
-        self.sweeps   = getattr(result, "sweeps", None)
+        self.full      = result.full
+        self.model     = result.model
+        self.x         = np.asarray(result.x, dtype=np.float64)
+        self.data      = data
+        self.replaced  = (np.zeros(self.x.shape, dtype=bool)
+                          if getattr(result, "replaced", None) is None
+                          else np.asarray(result.replaced, dtype=bool))
+        self.sweeps    = getattr(result, "sweeps", None)
+        self.converged = getattr(result, "converged", None)
+        self.check     = getattr(result, "check", None)
 
     def summarize(self, i: int | None = None, display: bool = False):
         """
@@ -216,9 +229,23 @@ def tmpinvi(
     -------
     TMPinviResult
         An object containing the fitted CLSP model(s), the fitted table
-        `x`, the mask `replaced`, the number of block sweeps `sweeps`
-        (reduced model) and the processed matrix `data` (`ival` completed
-        from `x` if `update=True` and `ival` is supplied, otherwise `x`).
+        `x`, the mask `replaced`, the number of block sweeps `sweeps`, the
+        flag `converged` and the dict `check` (reduced model) and the
+        processed matrix `data` (`ival` completed from `x` if
+        `update=True` and `ival` is supplied, otherwise `x`).
+
+    Notes
+    -----
+    - Reduced model (`reduced`, `sweep_limit`): as in `tmpinv()`, the
+      sweeps stop when the change of every cell is within `tolerance` of
+      its own scale plus a rounding floor (times q/(1 - q) while they
+      contract slowly by a factor q), with a RuntimeWarning at
+      `sweep_limit` (default 100). The known values of `ival` and the
+      totals are then checked (`check`): a RuntimeWarning is issued if
+      one is unmet while the row and column totals agree (known values
+      or bounds that conflict with the totals, or sweeps that stopped far
+      from the fit); totals that disagree are fitted by least squares
+      without a warning.
 
     Examples
     --------
@@ -451,4 +478,3 @@ def _whole(x, name):
         x < 1 or x != int(x)):                         # 10**400: no float
         raise TMPinviInputError(f"{name} must be a positive whole number.")
     return int(x)
-# an extra line to even the total number

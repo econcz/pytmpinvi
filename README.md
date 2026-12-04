@@ -31,7 +31,7 @@ pip install pytmpinvi
 
 The package requires Python ≥ 3.11 (tested on Python 3.11, 3.12 and 3.13).
 
-- **Dependencies.** numpy and [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") ≥ 5.0.1, which installs [pyclsp](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") ≥ 5.0.1 together with scipy, cvxpy and the solvers ECOS, OSQP, SCS and CLARABEL; numpy ≥ 2.0 is the minimum of cvxpy 1.8.1.
+- **Dependencies.** numpy and [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") ≥ 5.1.0, which installs [pyclsp](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming") ≥ 5.1.0 together with scipy, cvxpy and the solvers ECOS, OSQP, SCS and CLARABEL; numpy ≥ 2.0 is the minimum of cvxpy 1.8.1.
 - **NumPy on macOS.** The NumPy 2.0 and 2.1 wheels issue spurious *RuntimeWarning*s in ordinary matrix products (see the [pyclsp README](https://pypi.org/project/pyclsp/)); upgrade NumPy (2.4.6 and 2.5.5 do not issue them) if they appear.
 - **Examples.** [Example 5](#5-completing-a-panel-of-trade-matrices) additionally uses pandas and statsmodels, which are not dependencies of the package (`pip install pandas statsmodels`); the Quick Start and the other examples use numpy only.
 
@@ -91,9 +91,9 @@ result.data (ival with the missing cells filled from result.x):
  [0.  0.7 0.1 8.3 0. ]
  [0.  0.  7.1 0.  0. ]]
 known cells: 8  cells in Step 1 working set: 4
-max |result.x - ival| on the known cells: 1.70e-14
-max |result.data - X_true|: 4.97e-14
-status: converged / optimal, rho = 4.74e-14, replaced = 0
+max |result.x - ival| on the known cells: 9.24e-15
+max |result.data - X_true|: 1.85e-14
+status: converged / optimal, rho = 3.96e-14, replaced = 0
 ```
 
 Look first at the status and at ρ: *'converged'* / *'optimal'* with ρ ≈ 0 means that the totals and the known cells are met within the bounds, whereas ρ > 0 would mean that they conflict and are fitted in least squares.
@@ -119,7 +119,7 @@ The properties that matter most in practice:
 - **ρ and `residual`.** ρ (`model.rho`) is the smallest residual attainable under the bounds on the *retained* system, i.e. after the singular-value cutoff `rcond`; ρ = 0 means feasibility within this numerical rank, not that the rows hold exactly. `model.residual` is the residual of the returned table on the original rows; it equals ρ up to solver accuracy unless singular values were discarded.
 - **α.** All values of α attain the same ρ and only select among the equally well-fitting tables; the default α = 1 (Ridge) gives the minimum-norm one (for `Z` = I). Without active bounds (or signed slacks), Step 2 returns the Step 1 estimate for every α.
 - **Working set.** `model.fixed` reports the final working set of Step 1, i.e. the cells that the active-set method fixed at a bound; it is not the set of cells at a bound ([Quick Start](#quick-start)).
-- **Reduced models.** With `reduced`, the table is estimated by block-coordinate sweeps, one block at a time with the others fixed, until the largest change of a cell falls below the tolerance.
+- **Reduced models.** With `reduced`, the table is estimated by block-coordinate sweeps, one block at a time with the others fixed, until the change of every cell is within the tolerance of its own scale (pytmpinv's [Reduced Models](https://github.com/econcz/pytmpinv#reduced-block-wise-models)); the totals and known values are then checked (`result.check`, `result.converged`).
 
 The canonical form, Step 2, the zero diagonal, symmetry and the reduced models are documented in [pytmpinv](https://pypi.org/project/pytmpinv/ "Tabular Matrix Problems via Pseudoinverse Estimation") and [pyclsp](https://pypi.org/project/pyclsp/ "Convex Least Squares Programming").
 
@@ -321,7 +321,7 @@ Output:
 t = 0: missing = 0.64, step1 = converged, final = optimal (OSQP), rho = 0.0000, residual = 0.0000, fixed = 2
 t = 1: missing = 0.60, step1 = converged, final = optimal (none (anchor feasible)), rho = 0.2153, residual = 0.2153, fixed = 0
 t = 2: missing = 0.56, step1 = converged, final = optimal (OSQP), rho = 0.4739, residual = 0.4739, fixed = 1
-last fit: r2_partial = 1.0000, nrmse = 0.0241, nrmse_partial = 3.6e-15
+last fit: r2_partial = 1.0000, nrmse = 0.0241, nrmse_partial = 2.8e-15
 ```
 
 The preestimation hook records the share of missing cells of each table. The postestimation hook records the status of both steps and the solver of Step 2, ρ, the residual and the size of the final working set of Step 1 (`fixed`: cells fixed at the bound 0, not all cells at 0); *'none (anchor feasible)'* means that the unbounded anchor already satisfies the bounds, so that no solver is needed.
@@ -447,16 +447,16 @@ print("max |X_hat - X_full|:", f"{np.max(np.abs(result.x - full.x)):.4f}")
 Output:
 
 ```text
-block 0: shape = (6, 6), step1 = converged, residual = 3.1e-14
-block 1: shape = (6, 6), step1 = converged, residual = 3.2e-14
+block 0: shape = (6, 6), step1 = converged, residual = 4.4e-14
+block 1: shape = (6, 6), step1 = converged, residual = 4.7e-14
 block 2: shape = (6, 6), step1 = converged, residual = 2.4e-14
-block 3: shape = (6, 6), step1 = converged, residual = 2.4e-14
+block 3: shape = (6, 6), step1 = converged, residual = 3.2e-14
 full: False  sweeps: 3
 min(X_hat) = 0.0  max |diag(X_hat)| = 0.0
-max |known - ival|: 4.00e-15
+max |known - ival|: 3.55e-15
 max |row sums - b_row|: 1.8e-14
 summary(i=0): {'n_fixed': 6, 'rank': 23}
-full model: max |row sums - b_row| = 6.2e-14
+full model: max |row sums - b_row| = 2.5e-14
 max |X_hat - X_full|: 0.4828
 ```
 
@@ -591,7 +591,7 @@ completed data: max |row sums - EX| = 6.95e+02, max |col sums - IM| = 5.87e+02
 fitted x: min = 0.0  max |diagonal| = 0.0
 step 1 status: ['converged']
 rho, pass 1: 379.4 180.9 0.0 569.6 0.0 645.3 341.0 0.0 339.1 0.0
-max |x pass 2 - x pass 1| over all cells: 6.2e-12
+max |x pass 2 - x pass 1| over all cells: 5.3e-12
 R2, all 250 cells, completed data vs. true: 0.9050
 R2, all 250 cells, fitted x vs. true: 0.8873
 R2, 117 initially missing cells, completed data (= fitted x) vs. true: 0.7919
@@ -604,7 +604,7 @@ R2, 97 initially missing off-diagonal cells, completed data vs. true: 0.7067
 
 - In six of the ten years, the totals, the observed cells and the bounds cannot all be met (ρ > 0, recorded by the postestimation hook): the bounds are kept, and the totals and the observed cells are fitted in least squares, so that the row and column sums deviate from `EX` and `IM`.
 - The completed data deviate more, because they keep the observed values, nine of which lie above their caps (by up to 363.87).
-- In pass 2, every cell is known, and the refit reproduces the pass-1 tables cell by cell (6.2e-12).
+- In pass 2, every cell is known, and the refit reproduces the pass-1 tables cell by cell (5.3e-12).
 
 **Accuracy.** The first two R² values cover all 250 cells, observed ones included, so they do not measure the accuracy of the imputation; the completed data score higher because their observed cells are the true values. The imputation is measured over the 117 initially missing cells (0.7919), where the completed data equal the fitted x, and over the 97 initially missing off-diagonal cells (0.7067), which exclude the diagonal zeros fixed by the bounds.
 
@@ -681,7 +681,7 @@ If *True*, adds the soft model rows x_kk = 0 for the diagonal cells (least-squar
 Dimensions of the reduced problem. If specified, the problem is estimated by block-coordinate sweeps over contiguous submatrices of the original table: each block is fitted by CLSP with the other blocks fixed (Example 4). For example, `reduced` = *(6, 6)* implies *5×5* data blocks (edge blocks may be smaller). Each dimension must be at least 3. The known cells of `ival` and the bounds are mapped to the blocks. See [Limitations](#limitations).
 
 `sweep_limit` : *int*, default = *100*<br>
-Maximum number of block sweeps in the reduced model (ignored in the full model). The sweeps stop when the largest change of a cell between two sweeps is below `tolerance` · max |x| (`tolerance` for a zero table); if this is not reached within `sweep_limit` sweeps, a *RuntimeWarning* is issued and the last table is returned. The number of sweeps performed is `TMPinviResult.sweeps`.
+Maximum number of block sweeps in the reduced model (ignored in the full model). The sweeps stop when the change of every cell between two sweeps is at most `tolerance` times its own scale (the larger of |x_ij| and the terms of its smallest row, column or known value) plus a rounding floor, times q/(1 − q) while they contract slowly by a factor q (pytmpinv's [Reduced Models](https://github.com/econcz/pytmpinv#reduced-block-wise-models)); if this is not reached within `sweep_limit` sweeps, a *RuntimeWarning* is issued and the last table is returned (`TMPinviResult.converged` *False*). The number of sweeps performed is `TMPinviResult.sweeps`.
 
 `symmetric` : *bool*, default = *False*<br>
 If *True*, enforces symmetry of the estimated table as x = 0.5 * (x + x.T), which requires m = p. Applies to `TMPinviResult.x` only (after the sweeps in the reduced model). For symmetry of `TMPinviResult.model`, add explicit symmetry constraints to `M` in a full-model solve without `ival` (which overrides `M`) instead of using this flag.
@@ -693,7 +693,7 @@ Bounds on cell values, in the forms of `ibounds` (except a callable). Overridden
 Replacement value for the cells of a full or block model whose bounded first step did not converge (`model.status["step1"]` starting with *'not converged'*), and for the cells that violate their bounds by more than `tolerance` after the symmetrization. If *None*, no cell is replaced. The replaced cells are marked in `TMPinviResult.replaced`. See [Fitted Table and Completed Data](#fitted-table-and-completed-data-update-replace_value-replaced).
 
 `tolerance` : *float*, default = *square root of machine epsilon*<br>
-Tolerance passed to CLSP (the bound and KKT tolerances of the bounded first step, the convergence of the refinement for `r` > 1, the verification of the second step), the tolerance of the bound check of `replace_value` and the convergence tolerance of the sweeps of the reduced model.
+Tolerance passed to CLSP (the bound and KKT tolerances of the bounded first step, the convergence of the refinement for `r` > 1, the verification of the second step), the tolerance of the bound check of `replace_value` and the tolerances of the stopping rule and the check of the sweeps of the reduced model.
 
 `iteration_limit` : *int*, default = *50*<br>
 Maximum number of passes of the bounded first step (after which scipy's BVLS is used) and of iterations of the refinement loop (`r` > 1) in CLSP.
@@ -757,6 +757,12 @@ Boolean mask of shape *(m, p)* of the cells of `x` set to `replace_value` in `tm
 `TMPinviResult.sweeps` : *int* or *None*<br>
 Number of block sweeps in the reduced model (*None* in the full model), copied from the result of `tmpinv()`.
 
+`TMPinviResult.converged` : *bool* or *None*<br>
+Reduced model: *True* if the sweeps met their stopping rule within `sweep_limit`, every block fit of the last sweep converged and no cell was replaced (*None* in the full model), copied from the result of `tmpinv()`. The totals and the known values are not part of it (see `check`).
+
+`TMPinviResult.check` : *dict* or *None*<br>
+Reduced model: `"change"`, the stopping criterion of the last sweep, and `"residual"`, the largest residual of a total or known value of `x`, each in units of its tolerance (≤ 1: settled, met; *nan* if a cell was replaced); *None* in the full model. Copied from the result of `tmpinv()`.
+
 `TMPinviResult.summarize(i, display)`<br>
 An alias of TMPinviResult.summary().
 
@@ -782,7 +788,7 @@ Errors and warnings come from the three packages:
 | *TMPinviInputError*: preestimation must be callable. / postestimation must be callable. | A hook that is not a function. |
 | *TMPinviInputError*: preestimation must accept one argument (ival). / ibounds must accept one argument (ival). / postestimation must accept one argument (model). / postestimation must accept two arguments (model, i) in the reduced model. | A hook (or a callable `ibounds`) that cannot be called with its arguments, e.g. `preestimation=lambda: None`; it is checked with `inspect.signature()` before the estimation (a *TypeError* was raised inside `tmpinvi()`, for `postestimation` after the estimation). A hook whose signature cannot be read is not checked, and an error raised inside a hook is passed on unchanged. |
 | *TMPinviInputError*: Reduced model: please supply the block index using i=#. / i must be in 0..*n*−1 for reduced model. / display must be True or False. | `summary()` of a reduced model without or with an invalid block index (not a whole number in range, e.g. *True*, *"0"*, *np.nan* or a function), or a `display` that is not *True*, *False*, 0 or 1. |
-| *TMPinvInputError*: Bounds length … does not match number of variables …. / bounds must be None, a (low, high) pair, or a sequence of (low, high) pairs. / bounds must satisfy low ≤ high. | Malformed `ibounds` (or return value of a callable `ibounds`): the number of pairs must be 1 or `m`·`p`. |
+| *TMPinvInputError*: Bounds length … does not match number of variables …. / bounds must be None, a (low, high) pair, or a sequence of (low, high) pairs. / bounds must satisfy low ≤ high. / bounds must be real, not complex. | Malformed `ibounds` (or return value of a callable `ibounds`): the number of pairs must be 1 or `m`·`p`. |
 | *TMPinvInputError*: zero_diagonal must be True, False or 'exact'. / zero_diagonal='exact' requires bounds that admit 0 on the diagonal. | Invalid `zero_diagonal`, or bounds of a diagonal cell that exclude 0. |
 | *TMPinvInputError*: Both b_row and b_col must be provided. / Minimum length for b_row and b_col is 2. / b_row and b_col must not contain inf or NaN. | Missing, too short or non-finite totals. |
 | *TMPinvInputError*: b_row must be a vector (or a matrix of one row or column), got shape …. / i and j are too large: the table would have more than … cells. | Totals of more than one dimension (a 2 × 2 × 2 array was flattened into 8 row totals), or `i`, `j` for which the cells of the table cannot be indexed (e.g. `i=1e300`, an *OverflowError* before); with `ival`, the dimension check of `ival` comes first. |
@@ -793,7 +799,8 @@ Errors and warnings come from the three packages:
 | *CLSPError*: solver must be None or the name of a CVXPY solver (a string). / tolerance must be a finite positive number. | A `solver` that is not one string (a list or an array of names raised NumPy's *ValueError*), or an invalid `tolerance`; `tolerance=None` is the default (it raised a *TypeError* in pytmpinv). |
 | *CLSPError*: alpha must be a single value in [0, 1] …. | A list, tuple or array of α, or an invalid α. |
 | *UserWarning*: User-provided S is ignored in the reduced model. | `S` together with `reduced`. |
-| *RuntimeWarning*: Reduced model: the block sweeps did not converge in … sweeps (…); increase sweep_limit. | The last table is returned; it may not reproduce the totals. Increase `sweep_limit` or use larger blocks. |
+| *RuntimeWarning*: Reduced model: the block sweeps did not converge in … sweeps (largest change of a cell … times its tolerance…); increase sweep_limit. | The last table is returned (`converged` *False*); it may not reproduce the totals. Increase `sweep_limit` or use larger blocks. |
+| *RuntimeWarning*: Reduced model: after … sweeps, a total or known value of the table is unmet by … times its tolerance, although the row and column totals agree (…); compare with the full model. | Known cells of `ival` or bounds that conflict with the totals, or sweeps that stopped far from the fit (`check`). Compare with the full model (`reduced=None`), whose least-squares fit shows whether the data conflict. |
 | *RuntimeWarning*: Bounded least-squares active set did not converge (…); using scipy BVLS | The result is a verified bounded least-squares solution (`status["step1"]` = *'bvls fallback'*); usually nothing to do. |
 | *RuntimeWarning*: Bounded least-squares active set did not converge (…); the last feasible estimate is kept | Not a verified least-squares solution: the cells of this (block) model are set to `replace_value` (`result.replaced`). Try `scale=True`, a larger `iteration_limit` or a larger `rcond`. |
 | *RuntimeWarning*: Step 2 failed (…); falling back to zhat | The Step 1 estimate (a bounded least-squares solution) is returned; try `scale=True` or another solver (`solver="CLARABEL"`). |
@@ -803,12 +810,12 @@ Errors and warnings come from the three packages:
 TMPinvi inherits the limitations of pytmpinv and pyclsp:
 
 - **Soft totals and known values.** The totals, the known cells of `ival` and the rows of `zero_diagonal=True` are least-squares rows: in an inconsistent system, they are traded off against each other. Individual rows may still be met exactly (Examples 1, 2 and 5). Exact restrictions are available only as bounds (non-negativity, upper limits, fixed cells via low = high, `zero_diagonal="exact"`); a hard-constraint mode is not implemented in CLSP, and `S` with signed slacks makes a total an inequality only on its feasible side.
-- **Reduced model: convergence.** With `r` = 1, the sweeps of a reduced model converge toward a least-squares fit of the full problem if every block keeps the nonzero singular directions needed for its least-squares update (as with the default cutoff). The fit reached is not necessarily the minimum-norm (Step 2) solution of the full model, so that the estimate differs from the full-model estimate when the least-squares solution is not unique (Example 4). The convergence is linear and can be slow (one CLSP fit per block and sweep); a sweep limit reached issues a *RuntimeWarning*.
+- **Reduced model: convergence.** With `r` = 1, the sweeps of a reduced model converge toward a least-squares fit of the full problem if every block keeps the nonzero singular directions needed for its least-squares update (as with the default cutoff). The fit reached is not necessarily the minimum-norm (Step 2) solution of the full model, so that the estimate differs from the full-model estimate when the least-squares solution is not unique (Example 4). The convergence is linear and can be slow (one CLSP fit per block and sweep): the stopping rule allows for a slow contraction, a sweep limit reached issues a *RuntimeWarning*, and a total or known cell left unmet although the totals agree issues another (`check`).
 - **Reduced model: restrictions.** `M` (i.e. the known cells of `ival`) must select cells; `r` > 1 (with more than one block), `S` and grouped totals (`i`, `j` > 1) are not supported; `result.model` holds the block fits of the last sweep only.
 - **Blockwise rank cutoffs.** A cutoff `rcond` is applied to the singular values of each block separately, not of the full design, so that the sweeps then fit another objective than the full model with the same cutoff, and the result depends on the partition. A 4 × 4 table with unit totals, a known unit diagonal and x ≥ 0 shows this:
   - with `rcond=0.4`, `reduced=(3,3)` gave 0.6213 on the diagonal (and a larger residual on the truncated full design than the full model), `reduced=(3,5)` recovered the identity and `reduced=(4,4)` gave 0.4130 on three diagonal cells;
   - with the default cutoff, the identity is recovered.
-- **Units.** The stopping threshold of the sweeps is relative (`tolerance` · max |x|), but the number of sweeps of a reduced model can still change with the units of the table. For 0 < α < 1, the Elastic Net estimate of Step 2 depends on the units (in the full model as well, since its L1 and L2 terms scale differently).
+- **Units.** The tolerances of the sweeps scale with the cells, the totals and the known values, so that the units of the table hardly change the number of sweeps of a reduced model. For 0 < α < 1, the Elastic Net estimate of Step 2 depends on the units (in the full model as well, since its L1 and L2 terms scale differently).
 - **Symmetrization after the fit.** `symmetric=True` averages the estimate with its transpose after the fit: asymmetric bounds can then be violated (the cells are set to `replace_value`, Example 3), and known cells are preserved only if their mirror cells are known with the same values.
 - **Step 2 needs active bounds.** Without bounds (and signed slacks), Step 2 returns the Step 1 estimate for every α.
 - **Heuristic diagnostics.** The t-tests, the sensitivity bands and the correlogram of pyclsp (`model.ttest()`, `model.corr()`, the bands in `summary()`) are heuristic diagnostics without statistical coverage (see the pyclsp documentation).
@@ -825,7 +832,7 @@ Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Conve
 
 and the version of the package you used (`tmpinvi.__version__`):
 
-pytmpinvi, version 5.0.1: Interactive Tabular Matrix Problems via Pseudoinverse Estimation [Python package]. [https://github.com/econcz/pytmpinvi](https://github.com/econcz/pytmpinvi)
+pytmpinvi, version 5.1.0: Interactive Tabular Matrix Problems via Pseudoinverse Estimation [Python package]. [https://github.com/econcz/pytmpinvi](https://github.com/econcz/pytmpinvi)
 
 ```bibtex
 @article{bolotov2025clsp,
@@ -843,14 +850,14 @@ pytmpinvi, version 5.0.1: Interactive Tabular Matrix Problems via Pseudoinverse 
 @software{pytmpinvi,
   title   = {pytmpinvi: Interactive Tabular Matrix Problems via Pseudoinverse
              Estimation},
-  version = {5.0.1},
+  version = {5.1.0},
   url     = {https://github.com/econcz/pytmpinvi}
 }
 ```
 
 ## Acknowledgements
 
-The preparation of versions 5.0.0 and 5.0.1 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
+The preparation of versions 5.0.0, 5.0.1 and 5.1.0 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
 
 ## Bibliography
 Bolotov, I. (2025). CLSP: Linear Algebra Foundations of a Modular Two-Step Convex Optimization-Based Estimator for Ill-Posed Problems. *Mathematics*, *13*(21), 3476. [https://doi.org/10.3390/math13213476](https://doi.org/10.3390/math13213476)
