@@ -6,6 +6,8 @@ TMPinvi takes the prior cell information as a matrix with *np.nan* for the missi
 
 The method is described in Bolotov (2025), see [Bibliography](#bibliography). Changes between versions are listed in [CHANGELOG.md](https://github.com/econcz/pytmpinvi/blob/main/CHANGELOG.md).
 
+The same estimator is available in R ([rtmpinvi](https://cran.r-project.org/package=rtmpinvi) 3.1.0, which implements the methodology of pytmpinvi 5.1.0), Julia ([TMPinvi.jl](https://github.com/econcz/TMPinvi.jl) 1.0.0, a port of rtmpinvi), MATLAB ([mtmpinvi](https://github.com/econcz/mtmpinvi) 1.1.2, which needs the Optimization Toolbox only for α < 1) and Stata ([`tmpinvi`](https://github.com/econcz/stata-tmpinvi) 2.1.0, which calls pytmpinvi). They follow the same methodology, and their READMEs and help files contain similar examples with their output (examples with random data differ by the random-number generator).
+
 ## Contents
 
 - [Installation](#installation)

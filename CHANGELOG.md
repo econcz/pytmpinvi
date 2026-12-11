@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 
+## [5.1.2] – 2026-12-11
+
+### Documentation
+
+- The README and the package docstring name the implementations in R (rtmpinvi), Julia (TMPinvi.jl), MATLAB (mtmpinvi) and Stata (tmpinvi), as their documentation names this package. The code is unchanged.
+
+
 ## [5.1.0] – 2026-12-04
 
 ### Added
